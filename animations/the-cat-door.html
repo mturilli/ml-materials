@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body { margin: 0; }</style>
+<title>The Cat Door</title>
+<style>
+/* Shared shell of the step-by-step pages of this course (from the OSPC pages, Lecture 11): views, the
+   1280x720 stage (light in both themes), the current step, the controls, every step, a note on the model. */
+:root {
+  --bg: #f1f0eb;
+  --surface: #ffffff;
+  --stage: #ffffff;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #6e6c66;
+  --line: #d9d7ce;
+  --accent: #eb6834;
+  --accent-text: #b4471c;
+  --accent-soft: #fbe3d8;
+  --on-accent: #0b0b0b;
+  --btn: #ffffff;
+  --btn-hover: #f6f5f1;
+  --primary: #0b0b0b;
+  --primary-text: #ffffff;
+  --font: Arial, "Helvetica Neue", Helvetica, "Liberation Sans", sans-serif;
+  --mono: Menlo, "SF Mono", Consolas, "Liberation Mono", monospace;
+  --deck: min(100%, max(600px, calc((100vh - 330px) * 16 / 9)));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121211; --surface: #1c1c1a; --ink: #f1f0eb; --ink-2: #c8c6bf; --muted: #9b9991; --line: #363531;
+    --accent: #f07a4a; --accent-text: #f4936a; --accent-soft: #3b2319; --btn: #242422; --btn-hover: #2e2e2b;
+    --primary: #f1f0eb; --primary-text: #121211; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121211; --surface: #1c1c1a; --ink: #f1f0eb; --ink-2: #c8c6bf; --muted: #9b9991; --line: #363531;
+  --accent: #f07a4a; --accent-text: #f4936a; --accent-soft: #3b2319; --btn: #242422; --btn-hover: #2e2e2b;
+  --primary: #f1f0eb; --primary-text: #121211; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.45; }
+.page {
+  max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px;
+  padding-block: 14px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.page > * { width: var(--deck); margin-inline: auto; }
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; }
+.top > div { min-width: 0; }
+h1 { font-size: 20px; line-height: 1.2; margin: 0; text-wrap: balance; }
+.top p { margin: 3px 0 0; color: var(--ink-2); font-size: 14px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--btn); border: 1px solid var(--line); border-radius: 10px; }
+.tabs[hidden] { display: none; }
+.top { position: relative; }
+.top > div:first-child { padding-right: 124px; }
+#full { position: absolute; top: 0; right: 0; padding: 7px 11px; font-size: 13px; }
+.tab { appearance: none; border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 15px; font-weight: 700; padding: 7px 14px; border-radius: 7px; cursor: pointer; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { background: var(--primary); color: var(--primary-text); }
+.stage { aspect-ratio: 16 / 9; max-width: 100%; background: var(--stage); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.stage svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
+.stage .seek { cursor: pointer; }
+.now { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 2px 16px; align-items: start; min-height: 5.8em; }
+.meta { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.meta .step { font-size: 13px; color: var(--muted); }
+.meta .time { font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--accent-text); }
+.caption { font-size: clamp(16px, 1.5vw, 20px); line-height: 1.4; min-width: 0; }
+.caption .row { display: grid; grid-template-columns: 84px 72px minmax(0, 1fr); gap: 10px; font-size: 16px; color: var(--muted); }
+.caption .row.on { color: var(--ink); }
+.caption .row b { color: var(--ink); }
+.caption .row .lt { font-family: var(--mono); font-size: 14px; padding-top: 2px; }
+.caption .row.on .lt { color: var(--accent-text); font-weight: 700; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--btn); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.btn:hover { background: var(--btn-hover); }
+.btn svg { width: 16px; height: 16px; flex: none; }
+.btn.primary { background: var(--primary); color: var(--primary-text); border-color: var(--primary); padding: 0 20px; touch-action: none; -webkit-touch-callout: none; }
+.btn.primary.is-held { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.speed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.speed label { font-weight: 700; }
+.speed input { width: 150px; accent-color: var(--accent); }
+.speed output { font-family: var(--mono); font-size: 14px; min-width: 12ch; font-variant-numeric: tabular-nums; }
+.speed .hint { font-size: 13px; color: var(--muted); }
+.scrub { position: relative; width: 100%; height: 34px; flex-basis: 100%; }
+.ticks { position: absolute; top: 0; left: 8px; right: 8px; height: 12px; pointer-events: none; }
+.ticks i { position: absolute; top: 2px; width: 2px; height: 8px; margin-left: -1px; background: var(--muted); opacity: .55; }
+.ticks i.on { background: var(--accent); opacity: 1; top: 0; height: 12px; }
+.scrub input { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; margin: 0; accent-color: var(--accent); }
+.keys { margin: 0; font-size: 13px; color: var(--muted); flex-basis: 100%; }
+kbd { font-family: var(--mono); font-size: 12px; color: var(--ink-2); background: var(--btn); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+.log ol { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.log li + li { border-top: 1px solid var(--line); }
+.logrow { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; width: 100%; padding: 8px 12px; border: 0; background: transparent; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; }
+.logrow:hover { background: var(--btn-hover); }
+.logrow.is-current { background: var(--accent-soft); color: var(--ink); }
+.logrow .lt { font-family: var(--mono); font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 1px; }
+.logrow.is-current .lt { color: var(--accent-text); font-weight: 700; }
+.logrow .lx { min-width: 0; }
+.logrow .lx b { color: var(--ink); }
+.notes p { margin: 0 0 8px; max-width: 78ch; color: var(--ink-2); }
+.notes b { color: var(--ink); }
+.wide { display: none; margin: 6px 0 0; font-size: 14px; color: var(--ink-2, #52514e); }
+/* full screen (key F): the stage and the current step only */
+:root.show { --deck: min(100%, calc((100vh - 128px) * 16 / 9)); }
+:root.show .top, :root.show .controls, :root.show .log, :root.show .notes { display: none; }
+@media (max-width: 640px) {
+  :root:not(.show) .stage { aspect-ratio: auto; overflow-x: auto; }
+  :root:not(.show) .stage svg { width: 720px; height: 405px; }
+  :root:not(.show) .wide { display: block; }
+  .now { grid-template-columns: minmax(0, 1fr); }
+  .meta { flex-direction: row; gap: 12px; align-items: baseline; }
+  .caption .row { grid-template-columns: 76px minmax(0, 1fr); }
+  .caption .row .lt { display: none; }
+  .speed input { width: 120px; }
+  .speed .hint { flex-basis: 100%; }
+}
+</style>
+</head>
+<body>
+
+<div class="page">
+  <header class="top">
+    <div>
+      <h1>The Cat Door</h1>
+      <p>A client has a cat and a dog, and wants a door that lets the cat in and keeps the dog out. Three tries. In the third one, the slider under the picture moves the score at which the door opens.</p>
+    </div>
+    <div class="tabs" role="tablist" aria-label="View" id="tabs"></div>
+    <button class="btn" id="full" type="button" title="Full screen (F)">Full screen</button>
+  </header>
+
+  <div class="stage" id="stage">
+    <svg id="svg" viewBox="0 0 1280 720" role="img" aria-label="Animation"></svg>
+  </div>
+    <p class="wide">The picture is wider than this screen: scroll it sideways, turn the phone, or press Full screen to see all of it.</p>
+
+  <section class="now" aria-live="polite">
+    <div class="meta"><span class="step" id="stepNo"></span><span class="time" id="stepTime"></span></div>
+    <div class="caption" id="caption"></div>
+  </section>
+
+  <section class="controls" aria-label="Playback">
+    <div class="buttons">
+      <button class="btn" id="reset" type="button" title="Back to the start (Home)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="2" height="10" fill="currentColor"/><path d="M14 3v10L5 8z" fill="currentColor"/></svg>Start</button>
+      <button class="btn" id="back" type="button" title="Previous step (left arrow)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 3v10L3 8z" fill="currentColor"/><rect x="12" y="3" width="2" height="10" fill="currentColor"/></svg>Step back</button>
+      <button class="btn primary" id="hold" type="button" title="Plays while you hold it down (or hold the space bar)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11L13.5 8z" fill="currentColor"/></svg>Hold to play</button>
+      <button class="btn" id="play" type="button" aria-pressed="false" title="Play or pause (P)">
+        <svg viewBox="0 0 16 16" aria-hidden="true" id="playIcon"><path d="M4 2.5v11L13.5 8z" fill="currentColor"/></svg><span id="playLabel">Play</span></button>
+      <button class="btn" id="fwd" type="button" title="Next step (right arrow)">Step forward
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="2" height="10" fill="currentColor"/><path d="M5 3v10l8-5z" fill="currentColor"/></svg></button>
+    </div>
+    <div class="speed">
+      <label for="speed">Speed</label>
+      <input type="range" id="speed" min="0" max="7" step="1" value="3">
+      <output id="speedOut" for="speed"></output>
+      <span class="hint" id="speedHint"></span>
+    </div>
+    <div class="scrub">
+      <div class="ticks" id="ticks"></div>
+      <input type="range" id="scrub" min="0" max="1000" step="1" value="0" aria-label="Time in the simulation">
+    </div>
+    <p class="keys">Hold <kbd>Space</kbd> to play, <kbd>←</kbd> <kbd>→</kbd> (or a clicker) to step, <kbd>P</kbd> to play or pause, <kbd>Home</kbd> to go back to the start, <kbd>F</kbd> for full screen, <kbd>1</kbd>–<kbd>3</kbd> to change view. In view 3, click in the picture to move the score at which the door opens.</p>
+  </section>
+
+  <section class="log" aria-labelledby="logTitle">
+    <h2 id="logTitle">All steps</h2>
+    <ol id="log"></ol>
+  </section>
+
+  <section class="notes">
+    <h2>About this page</h2>
+    <p><b>The scores are invented.</b> No model was trained: I chose the numbers to show what can happen. What the door does with them, and the counts, follow from the numbers.</p>
+    <p><b>The example</b> is in the coursebook (Burkov, <i>Machine Learning Engineering</i>, section 2.3). The threshold and the cat at night are my addition.</p>
+    <p><b>The class "other"</b> needs examples too, and nobody has examples of everything that can come to a door. This is why the third try also looks at how sure the model is. A model can also be sure and wrong: that comes back when I evaluate models.</p>
+  </section>
+</div>
+
+<script>
+const DATA = {"key":"ml-door","animals":{"cat":{"name":"the client's cat","inside":true,"night":false},"dog":{"name":"the client's dog","inside":false,"night":false},"neighbour":{"name":"the neighbour's cat","inside":false,"night":false},"raccoon":{"name":"a raccoon","inside":false,"night":false},"night":{"name":"the client's cat, at night","inside":true,"night":true}},"views":{"kinds":{"steps":[{"t":0,"label":"the question","text":"First try. The client has one cat and one dog, so I train a model that tells cats from dogs. If it says cat, the door opens."},{"t":1,"label":"the client's cat","text":"The client's cat comes to the door. What does the model say?"},{"t":2,"label":"the door opens","text":"The model says cat, and the door opens. That is what the client wants."},{"t":3,"label":"the client's dog","text":"The client's dog comes to the door."},{"t":4,"label":"the door stays shut","text":"The model says dog, and the door stays shut. Right again."},{"t":5,"label":"the neighbour's cat","text":"Another cat: the neighbour's. What does the model say? Is it right?"},{"t":6,"label":"the door opens","text":"The model says cat, and it is right: this is a cat. The door opens. The client is not happy."},{"t":7,"label":"what went wrong","text":"The model was right 3 times out of 3. The door did what the client wants 2 times out of 3. The model is not wrong: my question is."}],"classes":["cat","dog"],"come":["cat","dog","neighbour"],"scores":{"cat":[97,3],"dog":[4,96],"neighbour":[95,5]}},"these":{"steps":[{"t":0,"label":"the question","text":"Second try. I train the model on the client's two animals only: is it this cat or this dog?"},{"t":1,"label":"the client's cat","text":"The client's cat comes first."},{"t":2,"label":"the door opens","text":"The model knows it. The door opens."},{"t":3,"label":"the client's dog","text":"Then the client's dog."},{"t":4,"label":"the door stays shut","text":"The model knows it too. The door stays shut."},{"t":5,"label":"the neighbour's cat","text":"The neighbour's cat is back. The model has only two answers. Which one is closer?"},{"t":6,"label":"the door opens","text":"It looks more like the client's cat than like the client's dog. The door opens: the first problem is still there."},{"t":7,"label":"a raccoon","text":"A raccoon. The model has never seen one, and it cannot say so."},{"t":8,"label":"the door opens","text":"It has to be the cat or the dog. The model says cat, and the raccoon is in the house."},{"t":9,"label":"what went wrong","text":"The door did what the client wants 2 times out of 4: only for the two animals of its training data. A model with two answers gives one of the two, whatever comes to the door."}],"classes":["the client's cat","the client's dog"],"come":["cat","dog","neighbour","raccoon"],"scores":{"cat":[98,2],"dog":[3,97],"neighbour":[82,18],"raccoon":[61,39]}},"other":{"steps":[{"t":0,"label":"opens at 0%","text":"Third try. The model has a third answer, other, and I look at how sure it is. The door opens when the score of the client's cat is high enough. At 0% it opens for everybody."},{"t":3,"label":"from 3%","text":"In the house by mistake: neighbour's cat, raccoon. Locked out by mistake: nobody. Now the dog stays out. This is a loose door."},{"t":34,"label":"from 34%","text":"In the house by mistake: neighbour's cat. Locked out by mistake: nobody. Now the raccoon stays out as well, but the neighbour's cat comes in. The door would do the same if it followed the highest score."},{"t":55,"label":"from 55%","text":"In the house by mistake: neighbour's cat. Locked out by mistake: cat at night. The client's cat is locked out at night: in the dark the model is less sure. The neighbour's cat still comes in."},{"t":67,"label":"from 67%","text":"In the house by mistake: nobody. Locked out by mistake: cat at night. A strict door: no stranger comes in, and the client's cat spends the night outside."},{"t":97,"label":"from 97%","text":"In the house by mistake: nobody. Locked out by mistake: cat, cat at night. The safest door is a wall."},{"t":100,"label":"your choice","text":"No position is free of mistakes. Which mistake costs more: a stranger in the house, or the cat in the garden at night? The model cannot answer: the client has to."}],"classes":["the client's cat","the client's dog","other"],"come":["cat","neighbour","night","raccoon","dog"],"scores":{"cat":[96,1,3],"neighbour":[66,2,32],"night":[54,6,40],"raccoon":[33,7,60],"dog":[2,95,3]}}}};
+
+// ---- drawing constants ----
+const W = 1280, K = 100 / 72;  // font sizes and line widths are in points
+const INK = "#0b0b0b", INK_2 = "#52514e", MUTED = "#898781", AXIS = "#c3c2b7", GRID = "#e1e0d9", ORANGE = "#eb6834";
+const JOB = { A: "#cde2fb", B: "#fbd9c9", C: "#c9eedd", D: "#e6dcf5", E: "#f6eec4" };
+const JOB_EDGE = { A: "#2a78d6", B: "#eb6834", C: "#1baf7a", D: "#8b6fc7", E: "#c9a227" };
+const REQ = "#f6eec4";
+const SPAM = "#eb6834", GOOD = "#2a78d6", SPAM_BG = "#fbe3d8", GOOD_BG = "#dbe9fb", OK = "#1a7f37", BAD = "#c0392b";
+const SANS = "Arial, Helvetica, 'Liberation Sans', sans-serif";
+const MONO = "Menlo, 'SF Mono', Consolas, 'Liberation Mono', monospace";
+const EPS = 1e-6;
+
+// ---- SVG helpers (y grows downwards) ----
+let out = [];
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function text(x, y, s, o = {}) {
+  const anchor = o.ha === "right" ? "end" : o.ha === "center" ? "middle" : "start";
+  out.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${((o.fs || 12) * K).toFixed(2)}" fill="${o.color || INK}"`
+    + ` text-anchor="${anchor}" dominant-baseline="central" font-family="${o.mono ? MONO : SANS}"`
+    + (o.mono ? ` style="white-space:pre"` : "") + (o.bold ? ` font-weight="bold"` : "")
+    + (o.italic ? ` font-style="italic"` : "") + (o.strike ? ` text-decoration="line-through"` : "") + (o.alpha != null ? ` opacity="${o.alpha}"` : "") + `>${esc(s)}</text>`);
+}
+function rect(x, y, w, h, o = {}) {
+  if (w <= 0 || h <= 0) return;
+  const lw = (o.lw || 1) * K;
+  out.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"`
+    + ` fill="${o.fill || "none"}" stroke="${o.stroke || "none"}" stroke-width="${lw.toFixed(2)}"`
+    + (o.rx ? ` rx="${o.rx}"` : "") + (o.dash ? ` stroke-dasharray="${o.dash}"` : "")
+    + (o.alpha != null ? ` opacity="${o.alpha}"` : "") + (o.cls ? ` class="${o.cls}" pointer-events="all"` : "") + `/>`);
+}
+function line(x1, y1, x2, y2, o = {}) {
+  const lw = (o.lw || 1) * K;
+  const dash = o.dashed ? ` stroke-dasharray="${(3.7 * lw).toFixed(1)} ${(1.6 * lw).toFixed(1)}"` : "";
+  out.push(`<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="${o.color || INK}"`
+    + ` stroke-width="${lw.toFixed(2)}"${dash}` + (o.alpha != null ? ` opacity="${o.alpha}"` : "") + `/>`);
+}
+function box(x, y, w, h, fill, stroke = "none", lw = 1, round = false) {
+  rect(x, y, w, h, { fill, stroke, lw, rx: round ? 8 : 0 });
+}
+function token(x, y, name, size = 32, o = {}) {
+  rect(x, y, size, size, { fill: JOB[name] || REQ, stroke: o.edge || "none", lw: o.lw || 1, alpha: o.alpha, dash: o.dash });
+  text(x + size / 2, y + size / 2, name, { fs: o.fs || 14, ha: "center", alpha: o.alpha });
+}
+function circle(x, y, r, o = {}) {
+  out.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${r.toFixed(2)}" fill="${o.fill || "none"}" stroke="${o.stroke || "none"}"`
+    + ` stroke-width="${((o.lw || 1) * K).toFixed(2)}"` + (o.alpha != null ? ` opacity="${o.alpha}"` : "") + `/>`);
+}
+function poly(pts, o = {}) {
+  out.push(`<${o.open ? "polyline" : "polygon"} points="${pts.map(p => p[0].toFixed(2) + "," + p[1].toFixed(2)).join(" ")}" fill="${o.fill || "none"}"`
+    + ` stroke="${o.stroke || "none"}" stroke-width="${((o.lw || 1) * K).toFixed(2)}" stroke-linejoin="round"` + (o.alpha != null ? ` opacity="${o.alpha}"` : "") + `/>`);
+}
+// Break a text into lines of at most n characters; long words are cut
+function wrap(s, n, max = 99) {
+  const lines = []; let cur = "";
+  for (let w of String(s).split(/\s+/).filter(Boolean)) {
+    while (w.length > n) { if (cur) { lines.push(cur); cur = ""; } lines.push(w.slice(0, n)); w = w.slice(n); }
+    if ((cur + " " + w).trim().length > n) { lines.push(cur); cur = w; } else cur = (cur + " " + w).trim();
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > max) { lines.length = max; lines[max - 1] = lines[max - 1].slice(0, n - 1).trimEnd() + "…"; }
+  return lines;
+}
+function para(x, y, lines, lh, o = {}) { lines.forEach((l, i) => text(x, y + i * lh, l, o)); }
+// Name the two sides of a line, each in the corner of the plot that is deepest in it. f(x, y) > 0 is side B.
+function sideNames(f, corners, nameA, nameB, colorA, colorB) {
+  const v = corners.map(c => ({ ...c, v: f(c.x, c.y) })), hi = v.reduce((a, b) => b.v > a.v ? b : a), lo = v.reduce((a, b) => b.v < a.v ? b : a);
+  if (hi.v > 0) text(hi.px, hi.py, nameB, { fs: 12.5, bold: true, color: colorB, ha: hi.ha });
+  if (lo.v < 0) text(lo.px, lo.py, nameA, { fs: 12.5, bold: true, color: colorA, ha: lo.ha });
+}
+const clamp01 = x => Math.min(1, Math.max(0, x));
+const ease = p => { p = clamp01(p); return p * p * (3 - 2 * p); };
+const mix = (a, b, p) => a + (b - a) * p;
+function latest(list, t) {
+  let hit = null;
+  for (const x of list) { if (x.t <= t + EPS) hit = x; else break; }
+  return hit;
+}
+
+// ---- the page's views and drawing (one file per page) ----
+// ---- the animals: front view, feet at (x, y), about 120 units tall ----
+const LINE = "#2f2b27", CAT = "#e8954b", CAT_D = "#bf6f2c", GREY_C = "#949ba3", GREY_D = "#6c737b", DOG = "#b07a50", DOG_D = "#7d5233", RAC = "#8c9095";
+const el = (x, y, rx, ry, fill, o = "") => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" ${o}/>`;
+const pa = (d, fill, o = "") => `<path d="${d}" fill="${fill}" ${o}/>`;
+const st = (w, c = LINE) => `stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
+const eyes = (y, dx) => [-dx, dx].map(x => el(x, y, 4, 5.2, LINE) + el(x + 1.4, y - 1.8, 1.3, 1.5, "#ffffff")).join("");
+
+function catBody(c, d) { return pa("M20 -10C48 -6 54 -34 40 -48", "none", st(9, d)) + el(0, -30, 25, 30, c, st(1.6)) + el(-11, -4, 10, 6, c, st(1.6)) + el(11, -4, 10, 6, c, st(1.6)); }
+function catHead(c, d, stripes) {
+  return pa("M-27 -84L-25 -116L-7 -104Z", c, st(1.6)) + pa("M27 -84L25 -116L7 -104Z", c, st(1.6)) + pa("M-22 -96L-21 -108L-13 -102Z", "#f3b8a8") + pa("M22 -96L21 -108L13 -102Z", "#f3b8a8")
+    + el(0, -80, 28, 25, c, st(1.6)) + (stripes ? pa("M0 -104V-94M-8 -102L-6 -94M8 -102L6 -94", "none", st(3, d)) : el(0, -70, 13, 10, "#eef0f2"))
+    + eyes(-82, 11) + pa("M-3.6 -74H3.6L0 -70Z", "#c9546a") + pa("M0 -70C0 -65 -7 -65 -8 -68M0 -70C0 -65 7 -65 8 -68", "none", st(1.5))
+    + pa("M-14 -71L-33 -75M-14 -68L-33 -66M14 -71L33 -75M14 -68L33 -66", "none", st(1.1));
+}
+const collar = (c) => pa("M-18 -56C-8 -50 8 -50 18 -56", "none", st(5, c)) + el(0, -48, 4.5, 4.5, "#ffd43b", st(1));
+function dogBody() { return pa("M20 -20C40 -24 44 -44 38 -58", "none", st(9, DOG)) + el(0, -30, 27, 31, DOG, st(1.6)) + el(0, -26, 14, 20, "#e6cdb4") + el(-12, -4, 11, 6, DOG, st(1.6)) + el(12, -4, 11, 6, DOG, st(1.6)); }
+function dogHead() {
+  return el(0, -82, 27, 26, DOG, st(1.6)) + el(-27, -78, 9, 21, DOG_D, st(1.6) + ` transform="rotate(12 -27 -78)"`) + el(27, -78, 9, 21, DOG_D, st(1.6) + ` transform="rotate(-12 27 -78)"`)
+    + el(0, -70, 15, 12, "#e6cdb4", st(1.2)) + eyes(-88, 10) + el(0, -76, 5.5, 4, LINE) + pa("M0 -72V-67C-2 -63 -8 -63 -9 -66M0 -67C2 -63 8 -63 9 -66", "none", st(1.5)) + pa("M-3 -63C-3 -55 4 -55 4 -63Z", "#e0697e", st(1));
+}
+function racBody() {
+  const tail = "M20 -12C50 -8 60 -34 46 -54";
+  return pa(tail, "none", st(15, RAC)) + pa(tail, "none", `stroke="#3a3d41" stroke-width="15" stroke-dasharray="8 9"`) + el(0, -30, 27, 30, RAC, st(1.6)) + el(0, -26, 14, 19, "#c9cccf") + el(-12, -4, 10, 6, "#3a3d41") + el(12, -4, 10, 6, "#3a3d41");
+}
+function racHead() {
+  return [-1, 1].map(s => el(21 * s, -101, 9, 9, RAC, st(1.6)) + el(21 * s, -101, 4.5, 4.5, "#3a3d41")).join("") + el(0, -80, 31, 24, RAC, st(1.6)) + el(0, -69, 15, 11, "#f1f2f3")
+    + [-1, 1].map(s => el(12 * s, -91, 11, 5, "#f1f2f3", `transform="rotate(${14 * s} ${12 * s} -91)"`) + el(13 * s, -81, 12, 8, "#2a2c2f", `transform="rotate(${24 * s} ${13 * s} -81)"`)).join("")
+    + [-11, 11].map(x => el(x, -82, 3.6, 4, "#ffffff") + el(x, -82, 2, 2.6, "#000000")).join("") + el(0, -73, 5, 3.6, LINE) + pa("M0 -70V-66M-6 -64C-2 -62 2 -62 6 -64", "none", st(1.4));
+}
+const HEAD = { cat: () => catHead(CAT, CAT_D, true), night: () => catHead(CAT, CAT_D, true), neighbour: () => catHead(GREY_C, GREY_D, false), dog: dogHead, raccoon: racHead };
+const BODY = { cat: () => catBody(CAT, CAT_D) + collar("#c0392b"), night: () => catBody(CAT, CAT_D) + collar("#c0392b"), neighbour: () => catBody(GREY_C, GREY_D), dog: () => dogBody() + collar("#2a78d6"), raccoon: racBody };
+function animal(kind, x, y, s = 1, a = 1) { if (a > 0) out.push(`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(3)})" opacity="${a.toFixed(3)}">${BODY[kind]()}${HEAD[kind]()}</g>`); }
+function face(kind, x, y, s = 1, a = 1) { if (a > 0) out.push(`<g transform="translate(${x.toFixed(1)} ${(y + 84 * s).toFixed(1)}) scale(${s.toFixed(3)})" opacity="${a.toFixed(3)}">${HEAD[kind]()}</g>`); }
+
+// ---- views 1 and 2: the scene ----
+const A = DATA.animals, G = 584, DOOR = 184, TX = 890, TW = 362, CLS = ["#eb6834", "#2a78d6", "#a5a297"];
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const opens = s => s[0] === Math.max(...s);
+
+function scene(inside, open, light) {
+  rect(24, 24, 836, 672, { fill: "#eaf3fb", rx: 10 });
+  rect(24, G - 40, 836, 696 - G + 40, { fill: "#d5e8c8", rx: 10 }); rect(24, G - 40, 836, 40, { fill: "#d5e8c8" });
+  circle(780, 96, 30, { fill: "#ffe066" });
+  rect(48, 196, 288, G - 196, { fill: "#f8ecd6", stroke: "#b9a883" });
+  poly([[28, 200], [192, 72], [356, 200]], { fill: "#c9714d", stroke: "#8f4a2f" });
+  // the window shows who is in the house
+  rect(74, 222, 236, 124, { fill: "#fff8dc", stroke: "#8a6d3b", lw: 2.4 });
+  text(192, 362, "in the house", { fs: 12, color: INK_2, ha: "center" });
+  inside.forEach((k, i) => {
+    const x = 74 + 236 * (i + .5) / Math.max(inside.length, 2), bad = !A[k.a].inside;
+    face(k.a, x, 288, .9, k.p);
+    if (bad) circle(x, 284, 37, { stroke: BAD, lw: 2.4, alpha: k.p });
+  });
+  // the door
+  rect(DOOR - 62, 396, 124, G - 396, { fill: "#2f2b27", stroke: "#7d5233", lw: 4 });
+  const h = mix(G - 400, 16, open);
+  rect(DOOR - 58, 400, 116, h, { fill: "#a9714b" });
+  if (open < .5) { const y = 400 + h * .6; [[0, 8, 11, 8], [-13, -6, 4.5, 6], [-4.5, -13, 4.5, 6], [4.5, -13, 4.5, 6], [13, -6, 4.5, 6]].forEach(([a, b, c, d]) => out.push(el(DOOR + a, y + b, c, d, "#f8ecd6"))); }
+  // the camera, with a light
+  rect(270, 404, 46, 30, { fill: "#434343", rx: 5 }); circle(293, 419, 9, { fill: "#cde2fb", stroke: "#ffffff" });
+  circle(293, 390, 8, { fill: light > 0 ? "#37b24d" : light < 0 ? "#e03131" : "#c9c7be", stroke: "#5b584f", lw: 1 });
+}
+
+function visit(view, t) {
+  const V = DATA.views[view], n = V.come.length, i = Math.min(Math.floor(t / 2 + EPS), n), u = i < n ? t - 2 * i : 0;  // u: 0 to 2 in the visit of animal i
+  const done = V.come.slice(0, i), ok = a => opens(V.scores[a]);
+  const cur = V.come[i], arrive = ease(u), judge = clamp01((u - 1) / .3), move = ease((u - 1.3) / .15), go = ease((u - 1.45) / .55), yes = cur && ok(cur);
+  const inside = done.filter(ok).map(a => ({ a, p: 1 }));
+  if (cur && yes && go > .8) inside.push({ a: cur, p: (go - .8) / .2 });
+  const last = i && u < EPS ? V.come[i - 1] : null, first = t < EPS;
+  const open = cur && u > 1 ? (yes ? move : 0) : last && ok(last) ? 1 : last ? 0 : i && u < .3 && ok(V.come[i - 1]) ? 1 - u / .3 : 0;
+  scene(inside, open, cur && u > 1.3 ? (yes ? 1 : -1) : last && t < 2 * n + EPS ? (ok(last) ? 1 : -1) : 0);
+  const spot = a => 800 - V.come.filter(b => !ok(b)).indexOf(a) * 110;
+  const beam = cur && u > .95 && u < 1.45;
+  if (beam) [406, 432].forEach((y, j) => line(320, 419, 398, j ? G - 26 : G - 104, { color: "#8a877d", dashed: true, lw: 1.2 }));
+  if (cur && u > EPS) {
+    const hop = u < 1 ? -Math.abs(Math.sin(u * 14)) * 7 : 0;
+    if (u <= 1.45) animal(cur, mix(800, 430, arrive), G + 26 + hop, 1.12, clamp01(u / .2));
+    else if (yes) animal(cur, mix(430, DOOR, Math.min(go * 1.3, 1)), mix(G + 26, G - 2, Math.min(go * 1.3, 1)), mix(1.12, 1, go), 1 - clamp01((go - .7) / .3));
+    else animal(cur, mix(430, spot(cur), go), mix(G + 26, G + 78, go) - Math.abs(Math.sin(go * 12)) * 6, mix(1.12, .92, go));
+  }
+  done.filter(a => !ok(a)).forEach(a => animal(a, spot(a), G + 78, .92));
+  if (first) { animal("cat", 500, G + 26, 1.12); animal("dog", 650, G + 26, 1.12); text(500, G + 58, "in, please", { fs: 14, bold: true, ha: "center" }); text(650, G + 58, "out, please", { fs: 14, bold: true, ha: "center" }); }
+  scores(V, cur && u > EPS ? cur : last, cur && u > EPS ? judge : 1, first);
+  tally(V, view, i + (cur && go > .99 ? 1 : 0));
+}
+
+function scores(V, a, p, first) {
+  text(TX, 40, "The question for the model", { fs: 13, color: INK_2 });
+  text(TX, 72, V.classes[0] === "cat" ? "Is it a cat or a dog?" : "This cat or this dog?", { fs: 19, bold: true });
+  rect(TX - 12, 104, TW + 24, 194, { fill: "#f6f5f1", rx: 8 });
+  text(TX + 4, 128, a && !first ? cap(A[a].name) : "Nobody at the door", { fs: 14, bold: true, color: a && !first ? INK : MUTED });
+  V.classes.forEach((c, i) => {
+    const y = 162 + i * 58, v = a && !first ? V.scores[a][i] : 0, W = TW - 70;
+    text(TX + 4, y, cap(c), { fs: 13 });
+    rect(TX + 4, y + 14, W, 20, { fill: "#e4e2da" }); rect(TX + 4, y + 14, W * v / 100 * ease(p), 20, { fill: CLS[i] });
+    if (v && p > .95) text(TX + TW - 4, y + 24, `${v}%`, { fs: 15, bold: v === Math.max(...V.scores[a]), ha: "right" });
+  });
+  text(TX + 4, 280, "Opens if the cat has the higher score.", { fs: 13, color: INK_2 });
+}
+function tally(V, view, n) {
+  const y0 = 344, c1 = TX + 236, c2 = TX + TW;
+  text(TX, y0, "Who came", { fs: 13, bold: true }); text(c1, y0 - 11, "Is the", { fs: 13, bold: true, ha: "right" }); text(c1, y0 + 9, "model right?", { fs: 13, bold: true, ha: "right" });
+  text(c2, y0 - 11, "Is the client", { fs: 13, bold: true, ha: "right" }); text(c2, y0 + 9, "happy?", { fs: 13, bold: true, ha: "right" });
+  line(TX, y0 + 26, TX + TW, y0 + 26, { color: AXIS });
+  V.come.slice(0, n).forEach((a, i) => {
+    const y = y0 + 56 + i * 48, happy = opens(V.scores[a]) === A[a].inside, known = view === "kinds" || a === "cat" || a === "dog";
+    face(a, TX + 18, y, .52); text(TX + 44, y, { cat: "client's cat", dog: "client's dog", neighbour: "neighbour's cat", raccoon: "raccoon" }[a], { fs: 13 });
+    text(c1, y, known ? "yes" : "no", { fs: 15, bold: true, color: known ? OK : BAD, ha: "right" });
+    text(c2, y, happy ? "yes" : "no", { fs: 15, bold: true, color: happy ? OK : BAD, ha: "right" });
+  });
+}
+
+// ---- view 3: the slider is the score at which the door opens ----
+const BX0 = 352, BX1 = 860, RY = i => 194 + i * 96, SX = v => mix(BX0, BX1, v / 100);
+function threshold(t) {
+  t = Math.floor(t + EPS);  // whole per cents, as in the captions
+  const V = DATA.views.other, inn = a => V.scores[a][0] >= t - EPS;
+  text(36, 40, "The question for the model", { fs: 13, color: INK_2 });
+  text(36, 72, "The client's cat, the client's dog, or other?", { fs: 19, bold: true });
+  V.classes.forEach((c, i) => { const x = [BX0, BX0 + 180, BX0 + 362][i]; rect(x, 104, 16, 16, { fill: CLS[i] }); text(x + 24, 112, c, { fs: 12.5 }); });
+  rect(SX(t), 140, BX1 - SX(t), 508, { fill: "#e3f4e6" });
+  V.come.forEach((a, i) => {
+    const y = RY(i), s = V.scores[a], good = inn(a) === A[a].inside;
+    if (a === "night") { circle(66, y + 2, 41, { fill: "#24324f" });  }
+    face(a, 66, y + 4, .95);
+    const nm = { cat: ["the client's cat"], neighbour: ["the neighbour's cat"], night: ["the client's cat,", "at night"], raccoon: ["a raccoon"], dog: ["the client's dog"] }[a];
+    if (a === "night") { circle(100, y - 32, 9, { fill: "#ffe066", stroke: "#24324f" }); }
+    para(118, y - (nm.length - 1) * 11, nm, 22, { fs: 13.5 });
+    let x = BX0;
+    s.forEach((v, j) => { const w = (BX1 - BX0) * v / 100; rect(x, y - 17, w, 34, { fill: CLS[j], alpha: j ? .55 : 1 }); x += w; });
+    text(BX0 - 10, y, `${s[0]}%`, { fs: 15, bold: true, color: "#b4471c", ha: "right" });
+    text(TX, y - 11, inn(a) ? "comes in" : "stays out", { fs: 15, bold: true, color: good ? INK : BAD });
+    text(TX, y + 13, good ? "as the client wants" : "a mistake", { fs: 12.5, color: good ? INK_2 : BAD });
+  });
+  for (let v = 0; v <= 100; v += 20) { line(SX(v), 648, SX(v), 655, { color: AXIS }); text(SX(v), 670, `${v}%`, { fs: 12, color: INK_2, ha: "center" }); }
+  line(BX0, 648, BX1, 648, { color: AXIS });
+  text(BX0, 698, "How sure the model is that this is the client's cat", { fs: 13 });
+  line(SX(t), 134, SX(t), 654, { lw: 3 });
+  const right = t < 78;
+  text(SX(t) + (right ? 8 : -8), 151, `opens at ${Math.round(t)}%`, { fs: 13, bold: true, ha: right ? "left" : "right" });
+  rect(BX0, 134, BX1 - BX0, 520, { cls: "seek", fill: "transparent" });
+  // the two mistakes
+  const X = 1072, bad = V.come.filter(a => inn(a) !== A[a].inside), a1 = bad.filter(inn).length, a2 = bad.length - a1;
+  [["in the house by mistake", a1, 3, 164], ["cat locked out by mistake", a2, 2, 410]].forEach(([w, n, of, y]) => {
+    rect(X, y, 184, 216, { fill: n ? "#fbe9e6" : "#eef6ef", rx: 8 });
+    text(X + 92, y + 78, n, { fs: 58, bold: true, color: n ? BAD : OK, ha: "center" });
+    text(X + 92, y + 140, `of ${of}`, { fs: 14, color: INK_2, ha: "center" });
+    para(X + 92, y + 172, wrap(w, 16), 22, { fs: 13, ha: "center" });
+  });
+}
+
+const tmaxOf = id => DATA.views[id].steps[DATA.views[id].steps.length - 1].t, SPEEDS = [0.1, 0.25, 0.5, 0.75, 1, 1.5];
+const VIEWS = [
+  { id: "kinds", label: "1 Cats or dogs", tmax: tmaxOf("kinds"), snap: 0.01, speed: 2, speeds: SPEEDS, unit: "steps", video: "", draw: t => visit("kinds", t), seek: x => 0 },
+  { id: "these", label: "2 This cat or this dog", tmax: tmaxOf("these"), snap: 0.01, speed: 2, speeds: SPEEDS, unit: "steps", video: "", draw: t => visit("these", t), seek: x => 0 },
+  { id: "other", label: "3 “Other”, and how sure", tmax: 100, snap: 1, speed: 2, speeds: [2, 5, 10, 20], unit: "%", video: "", draw: threshold, seek: x => Math.round(Math.min(100, Math.max(0, (x - BX0) / (BX1 - BX0) * 100))) },
+];
+
+// ---- steps ----
+const stepsOf = v => DATA.views[v.id].steps;
+function stepIndex(steps, t) {
+  let k = 0;
+  for (let i = 0; i < steps.length; i++) if (steps[i].t <= t + EPS) k = i;
+  return k;
+}
+const stepText = s => s.rows ? s.rows.filter(r => r[3]).map(r => `${r[0]}: ${r[2]}`).join(" ") : s.text;
+
+// ---- page state ----
+const $ = id => document.getElementById(id);
+const svg = $("svg");
+let view = VIEWS[0];
+const tOf = Object.fromEntries(VIEWS.map(v => [v.id, 0]));
+const speedOf = Object.fromEntries(VIEWS.map(v => [v.id, v.speed]));
+let playing = false, holding = false, shownStep = null;
+for (const v of VIEWS) {
+  try {
+    const saved = localStorage.getItem(`${DATA.key}-speed-${v.id}`), k = Number(saved);
+    if (saved !== null && saved !== "" && Number.isInteger(k) && k >= 0 && k < v.speeds.length) speedOf[v.id] = k;
+  } catch (e) {}
+}
+
+function setT(t) { tOf[view.id] = Math.min(Math.max(Math.round(t * 1e4) / 1e4, 0), view.tmax); render(); }
+function stop() { playing = false; updatePlay(); }
+
+function render() {
+  const t = tOf[view.id];
+  out = [];
+  view.draw(t);
+  svg.innerHTML = out.join("");
+  $("scrub").value = String(Math.round(t / view.snap));
+  const steps = stepsOf(view), k = stepIndex(steps, t);
+  const key = view.id + ":" + k;
+  if (key !== shownStep) { shownStep = key; showStep(steps, k); }
+}
+
+function showStep(steps, k) {
+  const s = steps[k];
+  $("stepNo").textContent = `Step ${k + 1} of ${steps.length}`;
+  $("stepTime").textContent = s.label;
+  const cap = $("caption");
+  if (s.rows) {
+    cap.innerHTML = s.rows.map(([name, lt, txt, on]) =>
+      `<div class="row${on ? " on" : ""}"><b>${esc(name)}</b><span class="lt">${esc(lt)}</span><span>${esc(txt)}</span></div>`).join("");
+  } else {
+    cap.textContent = s.text;
+  }
+  svg.setAttribute("aria-label", `${view.label}, ${s.label}. ${stepText(s)}`);
+  document.querySelectorAll("#ticks i").forEach((el, i) => el.classList.toggle("on", i === k));
+  const rows = document.querySelectorAll("#log .logrow");
+  rows.forEach((el, i) => el.classList.toggle("is-current", i === k));
+  const row = rows[k], list = $("log");
+  if (row) {
+    const top = row.parentElement.offsetTop, h = row.parentElement.offsetHeight;
+    if (top < list.scrollTop || top + h > list.scrollTop + list.clientHeight)
+      list.scrollTop = Math.max(0, top - list.clientHeight / 2 + h / 2);
+  }
+}
+
+function buildViewChrome() {
+  const steps = stepsOf(view);
+  $("scrub").max = String(Math.round(view.tmax / view.snap));
+  $("ticks").innerHTML = steps.map(s => `<i style="left:${(s.t / view.tmax * 100).toFixed(3)}%"></i>`).join("");
+  $("log").innerHTML = steps.map(s => {
+    const body = s.rows ? s.rows.filter(r => r[3]).map(r => `<b>${esc(r[0])}</b> ${esc(r[2])}`).join("<br>") : esc(s.text);
+    return `<li><button class="logrow" type="button" data-t="${s.t}"><span class="lt">${esc(s.label)}</span>`
+      + `<span class="lx">${body}</span></button></li>`;
+  }).join("");
+  $("log").scrollTop = 0;
+  document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.id === view.id)));
+  $("speed").max = String(view.speeds.length - 1);
+  $("speedHint").textContent = view.video;
+  updateSpeed();
+  shownStep = null;
+}
+
+function setView(id) {
+  const v = VIEWS.find(x => x.id === id);
+  if (!v || v === view && $("log").childElementCount) return;
+  view = v;
+  holding = false; stop();
+  buildViewChrome();
+  render();
+  if (VIEWS.length > 1) try { history.replaceState(null, "", "#" + id); } catch (e) {}
+}
+
+function step(dir) {
+  stop();
+  const steps = stepsOf(view), t = tOf[view.id];
+  if (dir > 0) { const nx = steps.find(s => s.t > t + EPS); setT(nx ? nx.t : view.tmax); }
+  else { let pv = null; for (const s of steps) if (s.t < t - EPS) pv = s; setT(pv ? pv.t : 0); }
+}
+
+function updatePlay() {
+  $("play").setAttribute("aria-pressed", String(playing));
+  $("playLabel").textContent = playing ? "Pause" : "Play";
+  $("playIcon").innerHTML = playing
+    ? '<rect x="3.5" y="3" width="3" height="10" fill="currentColor"/><rect x="9.5" y="3" width="3" height="10" fill="currentColor"/>'
+    : '<path d="M4 2.5v11L13.5 8z" fill="currentColor"/>';
+}
+function setHolding(on) {
+  holding = on && tOf[view.id] < view.tmax;
+  $("hold").classList.toggle("is-held", holding);
+}
+function updateSpeed() {
+  const k = speedOf[view.id];
+  $("speed").value = String(k);
+  $("speedOut").textContent = `${view.speeds[k]} ${view.unit}/s`;
+}
+
+let last = performance.now();
+document.addEventListener("visibilitychange", () => { last = performance.now(); });
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 1);
+  last = now;
+  if (playing || holding) {
+    const t = tOf[view.id] + view.speeds[speedOf[view.id]] * dt;
+    if (t >= view.tmax) { tOf[view.id] = view.tmax; playing = false; setHolding(false); updatePlay(); render(); }
+    else { tOf[view.id] = t; render(); }
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---- full screen: works also where the browser refuses it (the page then fills its window) ----
+function full() {
+  const root = document.documentElement, on = !root.classList.contains("show");
+  root.classList.toggle("show", on);
+  try {
+    const p = on ? root.requestFullscreen && root.requestFullscreen() : document.fullscreenElement && document.exitFullscreen();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) document.documentElement.classList.remove("show"); });
+
+// ---- wiring ----
+$("full").addEventListener("click", full);
+$("tabs").hidden = VIEWS.length < 2;
+$("tabs").innerHTML = VIEWS.map((v, i) =>
+  `<button class="tab" role="tab" type="button" data-id="${v.id}" aria-selected="false" title="Key ${i + 1}">${esc(v.label)}</button>`).join("");
+$("tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if (b) setView(b.dataset.id); });
+$("reset").addEventListener("click", () => { stop(); setT(0); });
+$("back").addEventListener("click", () => step(-1));
+$("fwd").addEventListener("click", () => step(1));
+$("play").addEventListener("click", () => {
+  if (!playing && tOf[view.id] >= view.tmax - EPS) tOf[view.id] = 0;
+  playing = !playing; updatePlay(); render();
+});
+const hold = $("hold");
+hold.addEventListener("pointerdown", e => { e.preventDefault(); try { hold.setPointerCapture(e.pointerId); } catch (_) {} setHolding(true); });
+for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) hold.addEventListener(ev, () => setHolding(false));
+hold.addEventListener("contextmenu", e => e.preventDefault());
+hold.addEventListener("click", e => e.preventDefault());
+$("speed").addEventListener("input", e => {
+  speedOf[view.id] = Number(e.target.value); updateSpeed();
+  try { localStorage.setItem(`${DATA.key}-speed-${view.id}`, String(speedOf[view.id])); } catch (err) {}
+});
+$("scrub").addEventListener("input", e => { stop(); setT(Number(e.target.value) * view.snap); });
+$("log").addEventListener("click", e => { const b = e.target.closest(".logrow"); if (b) { stop(); setT(Number(b.dataset.t)); } });
+svg.addEventListener("click", e => {
+  if (!e.target.classList.contains("seek")) return;
+  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  stop(); setT(view.seek(p.x));
+});
+window.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const onSpeed = document.activeElement === $("speed");
+  if (e.code === "Space" || e.key === " ") { e.preventDefault(); if (!e.repeat) setHolding(true); }
+  else if ((e.key === "ArrowRight" && !onSpeed) || e.key === "PageDown") { e.preventDefault(); step(1); }  // PageDown/Up: clickers
+  else if ((e.key === "ArrowLeft" && !onSpeed) || e.key === "PageUp") { e.preventDefault(); step(-1); }
+  else if (e.key === "p" || e.key === "P") { $("play").click(); }
+  else if (e.key === "Home") { e.preventDefault(); stop(); setT(0); }
+  else if (e.key === "End") { e.preventDefault(); stop(); setT(view.tmax); }
+  else if (e.key === "f" || e.key === "F") { full(); }
+  else if (e.key === "Escape") { document.documentElement.classList.remove("show"); }
+  else if (/^[1-9]$/.test(e.key) && Number(e.key) <= VIEWS.length) { setView(VIEWS[Number(e.key) - 1].id); }
+});
+window.addEventListener("keyup", e => { if (e.code === "Space" || e.key === " ") { e.preventDefault(); setHolding(false); } });
+window.addEventListener("blur", () => setHolding(false));
+
+updatePlay();
+{
+  const fromHash = (location.hash || "").slice(1);
+  view = VIEWS.find(v => v.id === fromHash) || VIEWS[0];
+  buildViewChrome();
+  render();
+}
+requestAnimationFrame(frame);
+</script>
+
+</body>
+</html>

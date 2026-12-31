@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body { margin: 0; }</style>
+<title>From Rules to Examples</title>
+<style>
+/* Shared shell of the step-by-step pages of this course (from the OSPC pages, Lecture 11): views, the
+   1280x720 stage (light in both themes), the current step, the controls, every step, a note on the model. */
+:root {
+  --bg: #f1f0eb;
+  --surface: #ffffff;
+  --stage: #ffffff;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #6e6c66;
+  --line: #d9d7ce;
+  --accent: #eb6834;
+  --accent-text: #b4471c;
+  --accent-soft: #fbe3d8;
+  --on-accent: #0b0b0b;
+  --btn: #ffffff;
+  --btn-hover: #f6f5f1;
+  --primary: #0b0b0b;
+  --primary-text: #ffffff;
+  --font: Arial, "Helvetica Neue", Helvetica, "Liberation Sans", sans-serif;
+  --mono: Menlo, "SF Mono", Consolas, "Liberation Mono", monospace;
+  --deck: min(100%, max(600px, calc((100vh - 330px) * 16 / 9)));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121211; --surface: #1c1c1a; --ink: #f1f0eb; --ink-2: #c8c6bf; --muted: #9b9991; --line: #363531;
+    --accent: #f07a4a; --accent-text: #f4936a; --accent-soft: #3b2319; --btn: #242422; --btn-hover: #2e2e2b;
+    --primary: #f1f0eb; --primary-text: #121211; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121211; --surface: #1c1c1a; --ink: #f1f0eb; --ink-2: #c8c6bf; --muted: #9b9991; --line: #363531;
+  --accent: #f07a4a; --accent-text: #f4936a; --accent-soft: #3b2319; --btn: #242422; --btn-hover: #2e2e2b;
+  --primary: #f1f0eb; --primary-text: #121211; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.45; }
+.page {
+  max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px;
+  padding-block: 14px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.page > * { width: var(--deck); margin-inline: auto; }
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; }
+.top > div { min-width: 0; }
+h1 { font-size: 20px; line-height: 1.2; margin: 0; text-wrap: balance; }
+.top p { margin: 3px 0 0; color: var(--ink-2); font-size: 14px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--btn); border: 1px solid var(--line); border-radius: 10px; }
+.tabs[hidden] { display: none; }
+.top { position: relative; }
+.top > div:first-child { padding-right: 124px; }
+#full { position: absolute; top: 0; right: 0; padding: 7px 11px; font-size: 13px; }
+.tab { appearance: none; border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 15px; font-weight: 700; padding: 7px 14px; border-radius: 7px; cursor: pointer; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { background: var(--primary); color: var(--primary-text); }
+.stage { aspect-ratio: 16 / 9; max-width: 100%; background: var(--stage); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.stage svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
+.stage .seek { cursor: pointer; }
+.now { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 2px 16px; align-items: start; min-height: 5.8em; }
+.meta { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.meta .step { font-size: 13px; color: var(--muted); }
+.meta .time { font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--accent-text); }
+.caption { font-size: clamp(16px, 1.5vw, 20px); line-height: 1.4; min-width: 0; }
+.caption .row { display: grid; grid-template-columns: 84px 72px minmax(0, 1fr); gap: 10px; font-size: 16px; color: var(--muted); }
+.caption .row.on { color: var(--ink); }
+.caption .row b { color: var(--ink); }
+.caption .row .lt { font-family: var(--mono); font-size: 14px; padding-top: 2px; }
+.caption .row.on .lt { color: var(--accent-text); font-weight: 700; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--btn); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.btn:hover { background: var(--btn-hover); }
+.btn svg { width: 16px; height: 16px; flex: none; }
+.btn.primary { background: var(--primary); color: var(--primary-text); border-color: var(--primary); padding: 0 20px; touch-action: none; -webkit-touch-callout: none; }
+.btn.primary.is-held { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.speed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.speed label { font-weight: 700; }
+.speed input { width: 150px; accent-color: var(--accent); }
+.speed output { font-family: var(--mono); font-size: 14px; min-width: 12ch; font-variant-numeric: tabular-nums; }
+.speed .hint { font-size: 13px; color: var(--muted); }
+.scrub { position: relative; width: 100%; height: 34px; flex-basis: 100%; }
+.ticks { position: absolute; top: 0; left: 8px; right: 8px; height: 12px; pointer-events: none; }
+.ticks i { position: absolute; top: 2px; width: 2px; height: 8px; margin-left: -1px; background: var(--muted); opacity: .55; }
+.ticks i.on { background: var(--accent); opacity: 1; top: 0; height: 12px; }
+.scrub input { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; margin: 0; accent-color: var(--accent); }
+.keys { margin: 0; font-size: 13px; color: var(--muted); flex-basis: 100%; }
+kbd { font-family: var(--mono); font-size: 12px; color: var(--ink-2); background: var(--btn); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+.log ol { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.log li + li { border-top: 1px solid var(--line); }
+.logrow { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; width: 100%; padding: 8px 12px; border: 0; background: transparent; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; }
+.logrow:hover { background: var(--btn-hover); }
+.logrow.is-current { background: var(--accent-soft); color: var(--ink); }
+.logrow .lt { font-family: var(--mono); font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 1px; }
+.logrow.is-current .lt { color: var(--accent-text); font-weight: 700; }
+.logrow .lx { min-width: 0; }
+.logrow .lx b { color: var(--ink); }
+.notes p { margin: 0 0 8px; max-width: 78ch; color: var(--ink-2); }
+.notes b { color: var(--ink); }
+.wide { display: none; margin: 6px 0 0; font-size: 14px; color: var(--ink-2, #52514e); }
+/* full screen (key F): the stage and the current step only */
+:root.show { --deck: min(100%, calc((100vh - 128px) * 16 / 9)); }
+:root.show .top, :root.show .controls, :root.show .log, :root.show .notes { display: none; }
+@media (max-width: 640px) {
+  :root:not(.show) .stage { aspect-ratio: auto; overflow-x: auto; }
+  :root:not(.show) .stage svg { width: 720px; height: 405px; }
+  :root:not(.show) .wide { display: block; }
+  .now { grid-template-columns: minmax(0, 1fr); }
+  .meta { flex-direction: row; gap: 12px; align-items: baseline; }
+  .caption .row { grid-template-columns: 76px minmax(0, 1fr); }
+  .caption .row .lt { display: none; }
+  .speed input { width: 120px; }
+  .speed .hint { flex-basis: 100%; }
+}
+</style>
+</head>
+<body>
+
+<div class="page">
+  <header class="top">
+    <div>
+      <h1>From Rules to Examples</h1>
+      <p>A spam filter for text messages, built twice: first a person writes rules, then a model is trained on examples.</p>
+    </div>
+    <div class="tabs" role="tablist" aria-label="View" id="tabs"></div>
+    <button class="btn" id="full" type="button" title="Full screen (F)">Full screen</button>
+  </header>
+
+  <div class="stage" id="stage">
+    <svg id="svg" viewBox="0 0 1280 720" role="img" aria-label="Animation"></svg>
+  </div>
+    <p class="wide">The picture is wider than this screen: scroll it sideways, turn the phone, or press Full screen to see all of it.</p>
+
+  <section class="now" aria-live="polite">
+    <div class="meta"><span class="step" id="stepNo"></span><span class="time" id="stepTime"></span></div>
+    <div class="caption" id="caption"></div>
+  </section>
+
+  <section class="controls" aria-label="Playback">
+    <div class="buttons">
+      <button class="btn" id="reset" type="button" title="Back to the start (Home)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="2" height="10" fill="currentColor"/><path d="M14 3v10L5 8z" fill="currentColor"/></svg>Start</button>
+      <button class="btn" id="back" type="button" title="Previous step (left arrow)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 3v10L3 8z" fill="currentColor"/><rect x="12" y="3" width="2" height="10" fill="currentColor"/></svg>Step back</button>
+      <button class="btn primary" id="hold" type="button" title="Plays while you hold it down (or hold the space bar)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11L13.5 8z" fill="currentColor"/></svg>Hold to play</button>
+      <button class="btn" id="play" type="button" aria-pressed="false" title="Play or pause (P)">
+        <svg viewBox="0 0 16 16" aria-hidden="true" id="playIcon"><path d="M4 2.5v11L13.5 8z" fill="currentColor"/></svg><span id="playLabel">Play</span></button>
+      <button class="btn" id="fwd" type="button" title="Next step (right arrow)">Step forward
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="2" height="10" fill="currentColor"/><path d="M5 3v10l8-5z" fill="currentColor"/></svg></button>
+    </div>
+    <div class="speed">
+      <label for="speed">Speed</label>
+      <input type="range" id="speed" min="0" max="7" step="1" value="3">
+      <output id="speedOut" for="speed"></output>
+      <span class="hint" id="speedHint"></span>
+    </div>
+    <div class="scrub">
+      <div class="ticks" id="ticks"></div>
+      <input type="range" id="scrub" min="0" max="1000" step="1" value="0" aria-label="Time in the simulation">
+    </div>
+    <p class="keys">Hold <kbd>Space</kbd> to play, <kbd>←</kbd> <kbd>→</kbd> (or a clicker) to step, <kbd>P</kbd> to play or pause, <kbd>Home</kbd> to go back to the start, <kbd>F</kbd> for full screen, <kbd>1</kbd>–<kbd>3</kbd> to change view. </p>
+  </section>
+
+  <section class="log" aria-labelledby="logTitle">
+    <h2 id="logTitle">All steps</h2>
+    <ol id="log"></ol>
+  </section>
+
+  <section class="notes">
+    <h2>About the messages and the model</h2>
+    <p>The messages are real. They come from the <a href="https://doi.org/10.24432/C5CC84">SMS Spam Collection</a> (Almeida and Hidalgo, 2011, UCI Machine Learning Repository, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). It has 5,574 messages; I removed the repeated ones, which leaves 5,171, of which 653 are spam. Crude messages are in the counts but not on the screen.</p>
+    <p><b>Rules.</b> After each change, the counters at the bottom apply the current rules to all the messages. "Contains the word" means the whole word: freezing does not count.</p>
+    <p><b>Examples.</b> The model is a logistic regression with two features, the number of digits and the number of characters, trained by gradient descent. You will see both later in the course. The 40 messages are half spam and half genuine, while in the full collection one message in eight is spam. I chose a sample where the line improves clearly: with seven other samples, training ended with 2 to 6 errors. Training reduces a smooth measure of the error, not the number of errors, so that number can go up for a step or two. At step 300 the line still moves, slowly.</p>
+    <p><b>New messages.</b> The twelve were drawn at random, six spam and six genuine, from the quarter of the messages kept aside, without the crude ones and those that do not fit in the plot. This draw has two errors; over 400 draws the average is 1.2. The last step shows a second line, trained on the other three quarters, and the table counts all the messages kept aside. Message 2 is one of them, so I had seen it when I wrote my rules; one message does not change the percentages.</p>
+  </section>
+</div>
+
+<script>
+const DATA = {"key":"ml-rules","views":{"rules":{"steps":[{"t":0,"label":"message 1","text":"There are no rules yet. The first message is spam, and it gets through."},{"t":1,"label":"message 1","text":"I write a rule: block a message that contains the word \"free\". Message 1 is blocked."},{"t":2,"label":"message 2","text":"Message 2 is genuine, and my rule blocks it too."},{"t":3,"label":"message 2","text":"I change the rule: only FREE in capitals. Message 2 gets through, but of all the spam I now block 81 messages, not 148."},{"t":4,"label":"message 3","text":"Message 3 is spam without the word FREE. It gets through."},{"t":5,"label":"message 3","text":"A second rule: block a message that contains £."},{"t":6,"label":"message 4","text":"Message 4 is about the price of a ticket. My second rule blocks it."},{"t":7,"label":"message 4","text":"I change the second rule: £ together with a word such as cash, prize or win."},{"t":8,"label":"message 5","text":"Message 5 is a new kind of spam: no FREE, no £, only a link."},{"t":9,"label":"message 5","text":"A third rule: block a message with a web address."},{"t":10,"label":"so far","text":"Three rules after five changes: they block 271 of the 653 spam messages, and 382 still get through. Who writes the next rule?"}]},"examples":{"steps":[{"t":0,"label":"data","text":"The five messages, numbered, and 35 more. Each point is one message: how many digits it has, and how long it is. The colour and the shape are the label: a person has said which ones are spam."},{"t":1,"label":"step 0","text":"The model is a line: spam on one side, genuine on the other. Before training it is in the wrong place, with 19 errors out of 40."},{"t":2,"label":"step 1","text":"Training moves the line a little, in the direction that reduces the error: 11 errors now."},{"t":3,"label":"step 2","text":"The same again, always with the same 40 messages: 8 errors."},{"t":4,"label":"step 5","text":"After 5 steps: 6 errors."},{"t":5,"label":"step 10","text":"After 10 steps: 6 errors."},{"t":6,"label":"step 20","text":"After 20 steps: 5 errors."},{"t":7,"label":"step 50","text":"After 50 steps: 2 errors."},{"t":8,"label":"step 100","text":"After 100 steps: 1 error."},{"t":9,"label":"step 300","text":"After 300 steps I stop: 1 error, message 5. It has no digits at all. Nobody wrote a rule: the 40 examples set the three numbers of the line."}]},"new":{"steps":[{"t":0,"label":"new","text":"The line stays where training left it. Twelve messages arrive that it has never seen."},{"t":1,"label":"message 1","text":"Message 1: 0 digits, 24 characters. The model says genuine. Right."},{"t":2,"label":"message 2","text":"Message 2: 0 digits, 43 characters. The model says genuine. Right."},{"t":3,"label":"message 3","text":"Message 3: 0 digits, 138 characters. The model says genuine. Wrong: it is spam."},{"t":4,"label":"message 4","text":"Message 4: 17 digits, 118 characters. The model says spam. Right."},{"t":5,"label":"message 5","text":"Message 5: 5 digits, 147 characters. The model says spam. Right."},{"t":6,"label":"message 6","text":"Message 6: 0 digits, 100 characters. The model says genuine. Wrong: it is spam."},{"t":7,"label":"message 7","text":"Message 7: 28 digits, 142 characters. The model says spam. Right."},{"t":8,"label":"message 8","text":"Message 8: 0 digits, 107 characters. The model says genuine. Right."},{"t":9,"label":"message 9","text":"Message 9: 0 digits, 50 characters. The model says genuine. Right."},{"t":10,"label":"message 10","text":"Message 10: 0 digits, 30 characters. The model says genuine. Right."},{"t":11,"label":"message 11","text":"Message 11: 0 digits, 65 characters. The model says genuine. Right."},{"t":12,"label":"message 12","text":"Message 12: 15 digits, 115 characters. The model says spam. Right."},{"t":13,"label":"all","text":"10 of 12 right. Now a new line, trained on 3,878 messages and tried on the 1,293 kept aside: it is right on 96.6%. My three rules are right on 92.4%. Always answering genuine is already right on 87.4%: a number means little without a baseline."}]}},"rules":{"messages":[{"text":"FREE entry into our £250 weekly competition just text the word WIN to 80086 NOW. 18 T&C www.txttowin.co.uk","spam":1},{"text":"Are you free now?can i call now?","spam":0},{"text":"Please call our customer service representative on 0800 169 6031 between 10am-9pm as you have WON a guaranteed £1000 cash or £5000 prize!","spam":1},{"text":"Yeah, that's fine! It's £6 to get in, is that ok?","spam":0},{"text":"Your credits have been topped up for http://www.bubbletext.com Your renewal Pin is tgxxrz","spam":1}],"states":[{"n":1,"rules":[],"counts":[0,653,0,4518],"blocked":[false]},{"n":1,"rules":[["contains the word \"free\"","new"]],"counts":[148,653,55,4518],"blocked":[true]},{"n":2,"rules":[["contains the word \"free\"","on"]],"counts":[148,653,55,4518],"blocked":[true,true]},{"n":2,"rules":[["contains the word \"free\"","old"],["contains the word \"FREE\", in capitals","new"]],"counts":[81,653,1,4518],"blocked":[true,false]},{"n":3,"rules":[["contains the word \"FREE\", in capitals","on"]],"counts":[81,653,1,4518],"blocked":[true,false,false]},{"n":3,"rules":[["contains the word \"FREE\", in capitals","on"],["contains \"£\"","new"]],"counts":[279,653,6,4518],"blocked":[true,false,true]},{"n":4,"rules":[["contains the word \"FREE\", in capitals","on"],["contains \"£\"","on"]],"counts":[279,653,6,4518],"blocked":[true,false,true,true]},{"n":4,"rules":[["contains the word \"FREE\", in capitals","on"],["contains \"£\"","old"],["contains \"£\" and a prize word","new"]],"counts":[202,653,1,4518],"blocked":[true,false,true,false]},{"n":5,"rules":[["contains the word \"FREE\", in capitals","on"],["contains \"£\" and a prize word","on"]],"counts":[202,653,1,4518],"blocked":[true,false,true,false,false]},{"n":5,"rules":[["contains the word \"FREE\", in capitals","on"],["contains \"£\" and a prize word","on"],["contains a web address","new"]],"counts":[271,653,2,4518],"blocked":[true,false,true,false,true]},{"n":5,"rules":[["contains the word \"FREE\", in capitals","on"],["contains \"£\" and a prize word","on"],["contains a web address","on"]],"counts":[271,653,2,4518],"blocked":[true,false,true,false,true]}]},"examples":{"points":[{"x":10,"y":106,"s":1,"n":1},{"x":0,"y":32,"s":0,"n":2},{"x":22,"y":137,"s":1,"n":3},{"x":1,"y":50,"s":0,"n":4},{"x":0,"y":89,"s":1,"n":5},{"x":24,"y":158,"s":1,"n":0},{"x":30,"y":157,"s":1,"n":0},{"x":19,"y":158,"s":1,"n":0},{"x":24,"y":146,"s":1,"n":0},{"x":26,"y":167,"s":1,"n":0},{"x":22,"y":157,"s":1,"n":0},{"x":22,"y":150,"s":1,"n":0},{"x":17,"y":155,"s":1,"n":0},{"x":18,"y":147,"s":1,"n":0},{"x":16,"y":114,"s":1,"n":0},{"x":14,"y":132,"s":1,"n":0},{"x":5,"y":155,"s":1,"n":0},{"x":9,"y":160,"s":1,"n":0},{"x":21,"y":106,"s":1,"n":0},{"x":14,"y":143,"s":1,"n":0},{"x":21,"y":59,"s":1,"n":0},{"x":17,"y":139,"s":1,"n":0},{"x":0,"y":41,"s":0,"n":0},{"x":0,"y":41,"s":0,"n":0},{"x":0,"y":34,"s":0,"n":0},{"x":0,"y":43,"s":0,"n":0},{"x":0,"y":49,"s":0,"n":0},{"x":0,"y":47,"s":0,"n":0},{"x":0,"y":136,"s":0,"n":0},{"x":0,"y":62,"s":0,"n":0},{"x":0,"y":42,"s":0,"n":0},{"x":0,"y":56,"s":0,"n":0},{"x":0,"y":32,"s":0,"n":0},{"x":2,"y":160,"s":0,"n":0},{"x":2,"y":122,"s":0,"n":0},{"x":0,"y":86,"s":0,"n":0},{"x":0,"y":78,"s":0,"n":0},{"x":0,"y":76,"s":0,"n":0},{"x":0,"y":35,"s":0,"n":0},{"x":0,"y":116,"s":0,"n":0}],"lines":[{"k":0,"w":[-2.2,-0.1,0.026],"e":19,"bad":[0,2,5,6,8,9,10,11,13,14,15,18,20,21,28,33,34,35,39]},{"k":1,"w":[-2.150992,-0.072848,0.027101],"e":11,"bad":[0,2,6,14,18,20,28,33,34,35,39]},{"k":2,"w":[-2.146101,-0.053233,0.02761],"e":8,"bad":[18,20,28,33,34,35,36,39]},{"k":5,"w":[-2.237122,-0.015212,0.027665],"e":6,"bad":[20,28,33,34,35,39]},{"k":10,"w":[-2.451445,0.025786,0.026604],"e":6,"bad":[4,20,28,33,34,39]},{"k":20,"w":[-2.80094,0.082874,0.024484],"e":5,"bad":[4,28,33,34,39]},{"k":50,"w":[-3.337345,0.182445,0.021284],"e":2,"bad":[4,33]},{"k":100,"w":[-3.698494,0.266159,0.019677],"e":1,"bad":[4]},{"k":300,"w":[-4.146328,0.403065,0.018579],"e":1,"bad":[4]}],"dense":[[-2.2,-0.1,0.026],[-2.150992,-0.072848,0.027101],[-2.146101,-0.053233,0.02761],[-2.165825,-0.038217,0.027782],[-2.198221,-0.025876,0.027774],[-2.237122,-0.015212,0.027665],[-2.279216,-0.005687,0.027497],[-2.322614,0.003011,0.027294],[-2.366195,0.011078,0.027072],[-2.409278,0.01864,0.02684],[-2.451445,0.025786,0.026604],[-2.492449,0.032578,0.026368],[-2.532148,0.039062,0.026134],[-2.57047,0.045273,0.025905],[-2.607391,0.051238,0.025682],[-2.642919,0.05698,0.025465],[-2.677079,0.062515,0.025254],[-2.709911,0.067861,0.025051],[-2.741463,0.073028,0.024855],[-2.771788,0.078029,0.024666],[-2.80094,0.082874,0.024484],[-2.828973,0.087571,0.024309],[-2.855941,0.092128,0.02414],[-2.881899,0.096552,0.023978],[-2.906896,0.10085,0.023822],[-2.930981,0.105029,0.023673],[-2.954201,0.109093,0.023528],[-2.976601,0.113049,0.02339],[-2.998222,0.116901,0.023257],[-3.019104,0.120653,0.023128],[-3.039285,0.12431,0.023005],[-3.058798,0.127877,0.022886],[-3.077678,0.131356,0.022772],[-3.095956,0.134752,0.022661],[-3.113661,0.138068,0.022555],[-3.130821,0.141308,0.022453],[-3.147462,0.144473,0.022355],[-3.163607,0.147568,0.02226],[-3.179281,0.150595,0.022168],[-3.194504,0.153556,0.022079],[-3.209298,0.156455,0.021994],[-3.223682,0.159293,0.021912],[-3.237673,0.162073,0.021832],[-3.251289,0.164796,0.021755],[-3.264545,0.167465,0.021681],[-3.277458,0.170082,0.021609],[-3.290042,0.172649,0.02154],[-3.30231,0.175167,0.021472],[-3.314275,0.177638,0.021407],[-3.32595,0.180063,0.021344],[-3.337345,0.182445,0.021284],[-3.348473,0.184784,0.021225],[-3.359343,0.187083,0.021167],[-3.369965,0.189341,0.021112],[-3.380349,0.191561,0.021058],[-3.390503,0.193744,0.021006],[-3.400436,0.195891,0.020956],[-3.410157,0.198003,0.020907],[-3.419672,0.200081,0.020859],[-3.428989,0.202125,0.020813],[-3.438115,0.204139,0.020768],[-3.447056,0.206121,0.020725],[-3.45582,0.208073,0.020683],[-3.464411,0.209995,0.020642],[-3.472836,0.21189,0.020602],[-3.4811,0.213756,0.020563],[-3.489208,0.215596,0.020525],[-3.497166,0.21741,0.020488],[-3.504978,0.219198,0.020453],[-3.512648,0.220962,0.020418],[-3.520182,0.222702,0.020384],[-3.527583,0.224418,0.020351],[-3.534856,0.226111,0.020319],[-3.542003,0.227782,0.020288],[-3.54903,0.229432,0.020257],[-3.555939,0.23106,0.020228],[-3.562734,0.232668,0.020199],[-3.569418,0.234255,0.020171],[-3.575994,0.235823,0.020143],[-3.582466,0.237372,0.020116],[-3.588836,0.238902,0.02009],[-3.595107,0.240414,0.020065],[-3.601281,0.241908,0.02004],[-3.607362,0.243384,0.020015],[-3.613352,0.244844,0.019992],[-3.619253,0.246286,0.019968],[-3.625067,0.247713,0.019946],[-3.630797,0.249124,0.019924],[-3.636445,0.250519,0.019902],[-3.642012,0.251899,0.019881],[-3.647502,0.253264,0.01986],[-3.652915,0.254614,0.01984],[-3.658254,0.25595,0.01982],[-3.663521,0.257272,0.019801],[-3.668716,0.258581,0.019782],[-3.673843,0.259876,0.019764],[-3.678902,0.261158,0.019746],[-3.683895,0.262427,0.019728],[-3.688824,0.263683,0.019711],[-3.69369,0.264927,0.019694],[-3.698494,0.266159,0.019677],[-3.703238,0.267379,0.019661],[-3.707923,0.268587,0.019645],[-3.712551,0.269784,0.019629],[-3.717122,0.27097,0.019614],[-3.721638,0.272145,0.019599],[-3.7261,0.273309,0.019585],[-3.73051,0.274462,0.01957],[-3.734867,0.275605,0.019556],[-3.739174,0.276737,0.019542],[-3.743432,0.27786,0.019529],[-3.747641,0.278972,0.019515],[-3.751802,0.280075,0.019502],[-3.755916,0.281169,0.01949],[-3.759985,0.282253,0.019477],[-3.764009,0.283328,0.019465],[-3.767989,0.284394,0.019453],[-3.771925,0.285451,0.019441],[-3.77582,0.286499,0.019429],[-3.779673,0.287538,0.019418],[-3.783485,0.28857,0.019406],[-3.787257,0.289592,0.019395],[-3.790989,0.290607,0.019384],[-3.794684,0.291614,0.019374],[-3.79834,0.292612,0.019363],[-3.801959,0.293603,0.019353],[-3.805542,0.294586,0.019343],[-3.809088,0.295562,0.019333],[-3.8126,0.29653,0.019323],[-3.816077,0.297491,0.019313],[-3.819519,0.298445,0.019304],[-3.822928,0.299391,0.019295],[-3.826305,0.300331,0.019285],[-3.829649,0.301264,0.019276],[-3.832961,0.30219,0.019268],[-3.836242,0.303109,0.019259],[-3.839492,0.304021,0.01925],[-3.842711,0.304928,0.019242],[-3.845901,0.305827,0.019233],[-3.849062,0.306721,0.019225],[-3.852193,0.307608,0.019217],[-3.855296,0.308489,0.019209],[-3.858372,0.309364,0.019201],[-3.861419,0.310233,0.019194],[-3.86444,0.311096,0.019186],[-3.867434,0.311953,0.019179],[-3.870401,0.312805,0.019171],[-3.873343,0.313651,0.019164],[-3.876259,0.314492,0.019157],[-3.87915,0.315327,0.01915],[-3.882016,0.316156,0.019143],[-3.884858,0.31698,0.019136],[-3.887675,0.317799,0.019129],[-3.890469,0.318613,0.019122],[-3.893239,0.319421,0.019116],[-3.895987,0.320225,0.019109],[-3.898711,0.321023,0.019103],[-3.901414,0.321817,0.019096],[-3.904094,0.322605,0.01909],[-3.906752,0.323389,0.019084],[-3.909389,0.324168,0.019078],[-3.912004,0.324942,0.019072],[-3.914599,0.325712,0.019066],[-3.917173,0.326477,0.01906],[-3.919726,0.327238,0.019054],[-3.92226,0.327994,0.019048],[-3.924773,0.328745,0.019043],[-3.927267,0.329493,0.019037],[-3.929742,0.330235,0.019032],[-3.932197,0.330974,0.019026],[-3.934634,0.331709,0.019021],[-3.937051,0.332439,0.019015],[-3.939451,0.333165,0.01901],[-3.941832,0.333887,0.019005],[-3.944196,0.334605,0.019],[-3.946542,0.335319,0.018995],[-3.94887,0.336029,0.01899],[-3.951181,0.336735,0.018985],[-3.953475,0.337437,0.01898],[-3.955752,0.338136,0.018975],[-3.958012,0.338831,0.01897],[-3.960256,0.339522,0.018965],[-3.962483,0.340209,0.01896],[-3.964695,0.340893,0.018956],[-3.96689,0.341573,0.018951],[-3.96907,0.342249,0.018946],[-3.971234,0.342922,0.018942],[-3.973383,0.343592,0.018937],[-3.975517,0.344258,0.018933],[-3.977635,0.34492,0.018929],[-3.979739,0.34558,0.018924],[-3.981828,0.346235,0.01892],[-3.983903,0.346888,0.018916],[-3.985963,0.347537,0.018911],[-3.988009,0.348183,0.018907],[-3.990041,0.348826,0.018903],[-3.992059,0.349466,0.018899],[-3.994063,0.350102,0.018895],[-3.996053,0.350736,0.018891],[-3.998031,0.351366,0.018887],[-3.999994,0.351993,0.018883],[-4.001945,0.352617,0.018879],[-4.003883,0.353238,0.018875],[-4.005807,0.353857,0.018871],[-4.007719,0.354472,0.018867],[-4.009618,0.355084,0.018863],[-4.011505,0.355694,0.018859],[-4.01338,0.3563,0.018855],[-4.015242,0.356904,0.018852],[-4.017091,0.357505,0.018848],[-4.018929,0.358103,0.018844],[-4.020755,0.358699,0.018841],[-4.022569,0.359292,0.018837],[-4.024372,0.359882,0.018833],[-4.026163,0.360469,0.01883],[-4.027942,0.361054,0.018826],[-4.029711,0.361636,0.018823],[-4.031468,0.362215,0.018819],[-4.033213,0.362792,0.018816],[-4.034948,0.363367,0.018812],[-4.036672,0.363938,0.018809],[-4.038385,0.364508,0.018805],[-4.040088,0.365074,0.018802],[-4.041779,0.365639,0.018798],[-4.043461,0.366201,0.018795],[-4.045131,0.36676,0.018792],[-4.046792,0.367317,0.018788],[-4.048442,0.367872,0.018785],[-4.050082,0.368424,0.018782],[-4.051712,0.368975,0.018779],[-4.053333,0.369522,0.018775],[-4.054943,0.370068,0.018772],[-4.056544,0.370611,0.018769],[-4.058134,0.371152,0.018766],[-4.059716,0.37169,0.018763],[-4.061287,0.372227,0.018759],[-4.06285,0.372761,0.018756],[-4.064403,0.373293,0.018753],[-4.065946,0.373823,0.01875],[-4.067481,0.37435,0.018747],[-4.069006,0.374876,0.018744],[-4.070523,0.375399,0.018741],[-4.07203,0.375921,0.018738],[-4.073529,0.37644,0.018735],[-4.075018,0.376957,0.018732],[-4.076499,0.377472,0.018729],[-4.077972,0.377986,0.018726],[-4.079435,0.378497,0.018723],[-4.080891,0.379006,0.01872],[-4.082338,0.379513,0.018717],[-4.083776,0.380018,0.018714],[-4.085206,0.380521,0.018711],[-4.086628,0.381023,0.018708],[-4.088042,0.381522,0.018705],[-4.089447,0.382019,0.018702],[-4.090845,0.382515,0.0187],[-4.092234,0.383009,0.018697],[-4.093616,0.3835,0.018694],[-4.09499,0.38399,0.018691],[-4.096356,0.384479,0.018688],[-4.097714,0.384965,0.018685],[-4.099065,0.385449,0.018683],[-4.100408,0.385932,0.01868],[-4.101743,0.386413,0.018677],[-4.103071,0.386892,0.018674],[-4.104391,0.38737,0.018671],[-4.105705,0.387845,0.018669],[-4.10701,0.388319,0.018666],[-4.108309,0.388791,0.018663],[-4.1096,0.389262,0.01866],[-4.110884,0.389731,0.018658],[-4.112161,0.390198,0.018655],[-4.113431,0.390663,0.018652],[-4.114695,0.391127,0.01865],[-4.115951,0.391589,0.018647],[-4.1172,0.39205,0.018644],[-4.118442,0.392509,0.018642],[-4.119678,0.392966,0.018639],[-4.120906,0.393422,0.018636],[-4.122129,0.393876,0.018633],[-4.123344,0.394329,0.018631],[-4.124553,0.39478,0.018628],[-4.125755,0.395229,0.018626],[-4.126951,0.395677,0.018623],[-4.12814,0.396123,0.01862],[-4.129323,0.396568,0.018618],[-4.1305,0.397012,0.018615],[-4.13167,0.397453,0.018612],[-4.132834,0.397894,0.01861],[-4.133992,0.398333,0.018607],[-4.135143,0.39877,0.018605],[-4.136289,0.399206,0.018602],[-4.137428,0.39964,0.018599],[-4.138561,0.400073,0.018597],[-4.139688,0.400505,0.018594],[-4.14081,0.400935,0.018592],[-4.141925,0.401364,0.018589],[-4.143034,0.401791,0.018587],[-4.144138,0.402217,0.018584],[-4.145236,0.402642,0.018582],[-4.146328,0.403065,0.018579]],"curve":[19,11,8,8,6,6,6,6,5,6,6,6,6,6,6,5,5,5,5,5,5,4,4,4,4,4,4,4,4,4,4,3,3,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]},"fresh":{"messages":[{"text":"K.k:)when are you going?","x":0,"y":24,"s":0,"g":0},{"text":"Excellent! Wish we were together right now!","x":0,"y":43,"s":0,"g":0},{"text":"thesmszone.com lets you send free anonymous and masked messages..im sending this message from there..do you see the potential for abuse???","x":0,"y":138,"s":1,"g":0},{"text":"74355 XMAS iscoming & ur awarded either £500 CD gift vouchers & free entry 2 r £100 weekly draw txt MUSIC to 87066 TnC","x":17,"y":118,"s":1,"g":1},{"text":"REMINDER FROM O2: To get 2.50 pounds free call credit and details of great offers pls reply 2 this text with your valid name, house no and postcode","x":5,"y":147,"s":1,"g":1},{"text":"Free Msg: get Gnarls Barkleys \"Crazy\" ringtone TOTALLY FREE just reply GO to this message right now!","x":0,"y":100,"s":1,"g":0},{"text":"Ur cash-balance is currently 500 pounds - to maximize ur cash-in now send COLLECT to 83600 only 150p/msg. CC: 08718720201 PO BOX 114/14 TCR/W1","x":28,"y":142,"s":1,"g":1},{"text":"Cheers for the message Zogtorius. I’ve been staring at my phone for an age deciding whether to text or not.","x":0,"y":107,"s":0,"g":0},{"text":"I like you peoples very much:) but am very shy pa.","x":0,"y":50,"s":0,"g":0},{"text":"Mom wants to know where you at","x":0,"y":30,"s":0,"g":0},{"text":"Some friends want me to drive em someplace, probably take a while","x":0,"y":65,"s":0,"g":0},{"text":"Congratulations ur awarded 500 of CD vouchers or 125gift guaranteed & Free entry 2 100 wkly draw txt MUSIC to 87066","x":15,"y":115,"s":1,"g":1}],"table":[["Always genuine","87.4%",0,0],["My three rules","92.4%",65,0],["Trained model","96.6%",122,3]],"spam":163,"genuine":1130,"total":1293,"w":[-4.146328,0.403065,0.018579],"w2":[-4.451779,0.606187,0.004279],"train":3878},"counts":{"all":5171,"spam":653,"train":3878,"test":1293}};
+
+// ---- drawing constants ----
+const W = 1280, K = 100 / 72;  // font sizes and line widths are in points
+const INK = "#0b0b0b", INK_2 = "#52514e", MUTED = "#898781", AXIS = "#c3c2b7", GRID = "#e1e0d9", ORANGE = "#eb6834";
+const JOB = { A: "#cde2fb", B: "#fbd9c9", C: "#c9eedd", D: "#e6dcf5", E: "#f6eec4" };
+const JOB_EDGE = { A: "#2a78d6", B: "#eb6834", C: "#1baf7a", D: "#8b6fc7", E: "#c9a227" };
+const REQ = "#f6eec4";
+const SPAM = "#eb6834", GOOD = "#2a78d6", SPAM_BG = "#fbe3d8", GOOD_BG = "#dbe9fb", OK = "#1a7f37", BAD = "#c0392b";
+const SANS = "Arial, Helvetica, 'Liberation Sans', sans-serif";
+const MONO = "Menlo, 'SF Mono', Consolas, 'Liberation Mono', monospace";
+const EPS = 1e-6;
+
+// ---- SVG helpers (y grows downwards) ----
+let out = [];
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function text(x, y, s, o = {}) {
+  const anchor = o.ha === "right" ? "end" : o.ha === "center" ? "middle" : "start";
+  out.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${((o.fs || 12) * K).toFixed(2)}" fill="${o.color || INK}"`
+    + ` text-anchor="${anchor}" dominant-baseline="central" font-family="${o.mono ? MONO : SANS}"`
+    + (o.mono ? ` style="white-space:pre"` : "") + (o.bold ? ` font-weight="bold"` : "")
+    + (o.italic ? ` font-style="italic"` : "") + (o.strike ? ` text-decoration="line-through"` : "") + (o.alpha != null ? ` opacity="${o.alpha}"` : "") + `>${esc(s)}</text>`);
+}
+function rect(x, y, w, h, o = {}) {
+  if (w <= 0 || h <= 0) return;
+  const lw = (o.lw || 1) * K;
+  out.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"`
+    + ` fill="${o.fill || "none"}" stroke="${o.stroke || "none"}" stroke-width="${lw.toFixed(2)}"`
+    + (o.rx ? ` rx="${o.rx}"` : "") + (o.dash ? ` stroke-dasharray="${o.dash}"` : "")
+    + (o.alpha != null ? ` opacity="${o.alpha}"` : "") + (o.cls ? ` class="${o.cls}" pointer-events="all"` : "") + `/>`);
+}
+function line(x1, y1, x2, y2, o = {}) {
+  const lw = (o.lw || 1) * K;
+  const dash = o.dashed ? ` stroke-dasharray="${(3.7 * lw).toFixed(1)} ${(1.6 * lw).toFixed(1)}"` : "";
+  out.push(`<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="${o.color || INK}"`
+    + ` stroke-width="${lw.toFixed(2)}"${dash}` + (o.alpha != null ? ` opacity="${o.alpha}"` : "") + `/>`);
+}
+function box(x, y, w, h, fill, stroke = "none", lw = 1, round = false) {
+  rect(x, y, w, h, { fill, stroke, lw, rx: round ? 8 : 0 });
+}
+function token(x, y, name, size = 32, o = {}) {
+  rect(x, y, size, size, { fill: JOB[name] || REQ, stroke: o.edge || "none", lw: o.lw || 1, alpha: o.alpha, dash: o.dash });
+  text(x + size / 2, y + size / 2, name, { fs: o.fs || 14, ha: "center", alpha: o.alpha });
+}
+function circle(x, y, r, o = {}) {
+  out.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${r.toFixed(2)}" fill="${o.fill || "none"}" stroke="${o.stroke || "none"}"`
+    + ` stroke-width="${((o.lw || 1) * K).toFixed(2)}"` + (o.alpha != null ? ` opacity="${o.alpha}"` : "") + `/>`);
+}
+function poly(pts, o = {}) {
+  out.push(`<${o.open ? "polyline" : "polygon"} points="${pts.map(p => p[0].toFixed(2) + "," + p[1].toFixed(2)).join(" ")}" fill="${o.fill || "none"}"`
+    + ` stroke="${o.stroke || "none"}" stroke-width="${((o.lw || 1) * K).toFixed(2)}" stroke-linejoin="round"` + (o.alpha != null ? ` opacity="${o.alpha}"` : "") + `/>`);
+}
+// Break a text into lines of at most n characters; long words are cut
+function wrap(s, n, max = 99) {
+  const lines = []; let cur = "";
+  for (let w of String(s).split(/\s+/).filter(Boolean)) {
+    while (w.length > n) { if (cur) { lines.push(cur); cur = ""; } lines.push(w.slice(0, n)); w = w.slice(n); }
+    if ((cur + " " + w).trim().length > n) { lines.push(cur); cur = w; } else cur = (cur + " " + w).trim();
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > max) { lines.length = max; lines[max - 1] = lines[max - 1].slice(0, n - 1).trimEnd() + "…"; }
+  return lines;
+}
+function para(x, y, lines, lh, o = {}) { lines.forEach((l, i) => text(x, y + i * lh, l, o)); }
+// Name the two sides of a line, each in the corner of the plot that is deepest in it. f(x, y) > 0 is side B.
+function sideNames(f, corners, nameA, nameB, colorA, colorB) {
+  const v = corners.map(c => ({ ...c, v: f(c.x, c.y) })), hi = v.reduce((a, b) => b.v > a.v ? b : a), lo = v.reduce((a, b) => b.v < a.v ? b : a);
+  if (hi.v > 0) text(hi.px, hi.py, nameB, { fs: 12.5, bold: true, color: colorB, ha: hi.ha });
+  if (lo.v < 0) text(lo.px, lo.py, nameA, { fs: 12.5, bold: true, color: colorA, ha: lo.ha });
+}
+const clamp01 = x => Math.min(1, Math.max(0, x));
+const ease = p => { p = clamp01(p); return p * p * (3 - 2 * p); };
+const mix = (a, b, p) => a + (b - a) * p;
+function latest(list, t) {
+  let hit = null;
+  for (const x of list) { if (x.t <= t + EPS) hit = x; else break; }
+  return hit;
+}
+
+// ---- the page's views and drawing (one file per page) ----
+// ---- shared by the plots ----
+const PX0 = 84, PX1 = 800, PY0 = 56, PY1 = 628, XMIN = -1, XMAX = 31, YMAX = 180;
+const X = v => PX0 + (v - XMIN) / (XMAX - XMIN) * (PX1 - PX0);
+const Y = v => PY1 - v / YMAX * (PY1 - PY0);
+const CORNERS = [[XMIN, YMAX, 1, 1], [XMAX, YMAX, -1, 1], [XMIN, 0, 1, -1], [XMAX, 0, -1, -1]].map(([x, y, sx, sy]) => ({ x, y, px: X(x) + sx * 12, py: Y(y) + sy * 18, ha: sx > 0 ? "left" : "right" }));
+const NAME = s => s ? "spam" : "genuine";
+const COLOR = s => s ? SPAM : GOOD;
+
+// A message in the plot: a diamond is spam, a circle is genuine
+function mark(x, y, s, r = 8, o = {}) {
+  const fill = o.hollow ? "#ffffff" : COLOR(s), stroke = o.hollow ? COLOR(s) : "#ffffff";
+  if (s) poly([[x, y - r * 1.25], [x + r * 1.25, y], [x, y + r * 1.25], [x - r * 1.25, y]], { fill, stroke, lw: o.hollow ? 1.6 : 0.8, alpha: o.alpha });
+  else circle(x, y, r, { fill, stroke, lw: o.hollow ? 1.6 : 0.8, alpha: o.alpha });
+}
+function axes() {
+  rect(PX0, PY0, PX1 - PX0, PY1 - PY0, { stroke: AXIS });
+  for (let v = 0; v <= XMAX; v += 5) { line(X(v), PY1, X(v), PY1 + 6, { color: AXIS }); text(X(v), PY1 + 20, v, { fs: 12, color: INK_2, ha: "center" }); }
+  for (let v = 0; v <= YMAX; v += 30) { line(PX0 - 6, Y(v), PX0, Y(v), { color: AXIS }); text(PX0 - 12, Y(v), v, { fs: 12, color: INK_2, ha: "right" }); }
+  text((PX0 + PX1) / 2, PY1 + 48, "digits in the message", { fs: 14, ha: "center" });
+  text(PX0, 30, "characters in the message", { fs: 14 });
+  mark(PX1 - 208, 30, 1, 7); text(PX1 - 190, 30, "spam", { fs: 13 });
+  mark(PX1 - 98, 30, 0, 7); text(PX1 - 80, 30, "genuine", { fs: 13 });
+}
+// The part of the plot where a + b x + c y > 0 (or < 0), by clipping the rectangle
+function half(w, sign) {
+  const f = p => sign * (w[0] + w[1] * p[0] + w[2] * p[1]);
+  const R = [[XMIN, 0], [XMAX, 0], [XMAX, YMAX], [XMIN, YMAX]], P = [];
+  R.forEach((p, i) => {
+    const q = R[(i + 1) % 4], a = f(p), b = f(q);
+    if (a >= 0) P.push(p);
+    if (a * b < 0) { const s = a / (a - b); P.push([mix(p[0], q[0], s), mix(p[1], q[1], s)]); }
+  });
+  return P;
+}
+function sides(w, alpha = 1) {
+  const S = half(w, 1), G = half(w, -1), px = P => P.map(p => [X(p[0]), Y(p[1])]);
+  if (S.length > 2) poly(px(S), { fill: SPAM_BG, alpha: 0.75 * alpha });
+  if (G.length > 2) poly(px(G), { fill: GOOD_BG, alpha: 0.6 * alpha });
+  if (alpha > 0.9) sideNames((x, y) => w[0] + w[1] * x + w[2] * y, CORNERS, "model says genuine", "model says spam", "#1d5cad", "#b4471c");
+  const on = p => Math.abs(w[0] + w[1] * p[0] + w[2] * p[1]) < 1e-6 * (1 + Math.abs(w[0]));
+  const E = S.filter(on);
+  if (E.length >= 2) line(X(E[0][0]), Y(E[0][1]), X(E[E.length - 1][0]), Y(E[E.length - 1][1]), { lw: 2.4, alpha });
+}
+
+// ---- view 1: a person writes the rules ----
+const LX = 40, LW = 800, CH = 92, CG = 10, CY = 62;
+function card(i, m, blocked, o) {
+  const y = CY + i * (CH + CG) + (o.dy || 0), right = blocked === !!m.spam, a = o.alpha;
+  rect(LX, y, LW, CH, { fill: "#ffffff", stroke: o.now ? INK : AXIS, lw: o.now ? 1.6 : 1, rx: 8, alpha: a });
+  circle(LX + 30, y + CH / 2, 16, { fill: INK, alpha: a });
+  text(LX + 30, y + CH / 2 + 1, i + 1, { fs: 13, color: "#ffffff", ha: "center", bold: true, alpha: a });
+  const lines = wrap(m.text, 52, 3);
+  para(LX + 60, y + CH / 2 - (lines.length - 1) * 12.5, lines, 25, { fs: 13, alpha: a });
+  mark(LX + 598, y + 27, m.spam, 7, { alpha: a });
+  text(LX + 614, y + 27, m.spam ? "It is spam" : "It is genuine", { fs: 13, alpha: a });
+  text(LX + 590, y + 62, right ? "✓" : "✗", { fs: 17, color: right ? OK : BAD, bold: true, alpha: a });
+  text(LX + 614, y + 62, blocked ? "blocked" : "gets through", { fs: 13, color: right ? OK : BAD, bold: true, alpha: a });
+}
+function counter(y, name, k, n, color, note) {
+  const x0 = 250, w = 590;
+  text(LX, y, name, { fs: 13 });
+  rect(x0, y - 11, w, 22, { fill: "#f1f0eb" });
+  rect(x0, y - 11, Math.max(w * k / n, k > 0 ? 2 : 0), 22, { fill: color });
+  text(x0 + w + 16, y, `${Math.round(k).toLocaleString("en")} of ${n.toLocaleString("en")}`, { fs: 13, bold: true });
+  text(x0 + w + 170, y, note, { fs: 12, color: INK_2 });
+}
+function drawRules(t) {
+  const R = DATA.rules, k = Math.min(Math.floor(t + EPS), R.states.length - 1), p = ease(t - k);
+  const s = R.states[k], nx = R.states[Math.min(k + 1, R.states.length - 1)];
+  text(LX, 32, "Messages, as they arrive", { fs: 17, bold: true });
+  text(880, 32, "My rules", { fs: 17, bold: true });
+  for (let i = 0; i < s.n; i++) card(i, R.messages[i], s.blocked[i], { now: i === s.n - 1 });
+  if (nx.n > s.n && p > 0) card(s.n, R.messages[s.n], nx.blocked[s.n], { alpha: p, dy: (1 - p) * 40 });
+  if (!s.rules.length) text(880, 84, "none yet", { fs: 14, color: MUTED });
+  let y = 62;
+  s.rules.forEach(([r, st]) => {
+    const old = st === "old", neu = st === "new", lines = wrap(r, 29);
+    const h = 40 + lines.length * 25;
+    rect(880, y, 360, h, { fill: old ? "#f6f5f1" : "#ffffff", stroke: neu ? ORANGE : AXIS, lw: neu ? 2 : 1, rx: 8 });
+    text(896, y + 20, old ? "dropped" : neu ? "new: block if it" : "block if it", { fs: 11, color: neu ? "#b4471c" : INK_2 });
+    lines.forEach((l, i) => {
+      text(896, y + 45 + i * 25, l, { fs: 14, color: old ? MUTED : INK, strike: old });
+    });
+    y += h + 12;
+  });
+  line(LX, 586, 1240, 586, { color: GRID });
+  text(LX, 608, `The same rules on all ${DATA.counts.all.toLocaleString("en")} messages`, { fs: 13, bold: true });
+  const a = s.counts;
+  counter(642, "spam blocked", a[0], a[1], SPAM, "higher is better");
+  counter(680, "genuine blocked", a[2], a[3], GOOD, "lower is better");
+}
+
+// ---- view 2: training on examples ----
+function weightsAt(t) {
+  const E = DATA.examples, L = E.lines, i = Math.min(Math.max(Math.floor(t - 1 + EPS), 0), L.length - 1);
+  const a = L[i].k, b = L[Math.min(i + 1, L.length - 1)].k, k = mix(a, b, clamp01(t - 1 - i)), j = Math.floor(k + EPS), q = k - j;
+  const u = E.dense[j], v = E.dense[Math.min(j + 1, E.dense.length - 1)];
+  return { k: j, whole: u, w: u.map((x, m) => mix(x, v[m], Math.max(q, 0))) };
+}
+const wrongFor = (w, p) => (w[0] + w[1] * p.x + w[2] * p.y > 0) !== !!p.s;
+function drawExamples(t) {
+  const E = DATA.examples, { k, w, whole } = weightsAt(t), on = clamp01(t), started = t >= 1 - EPS;
+  if (on > 0) sides(w, on);
+  axes();
+  let wrong = 0;
+  E.points.forEach(p => { if (wrongFor(whole, p)) { wrong++; if (started) circle(X(p.x), Y(p.y), 16, { stroke: BAD, lw: 1.8 }); } });
+  E.points.forEach(p => mark(X(p.x), Y(p.y), p.s));
+  E.points.forEach(p => { if (p.n) { const x = X(p.x) + 21, y = Y(p.y) - 15; circle(x, y, 10, { fill: INK }); text(x, y + 0.5, p.n, { fs: 10, color: "#ffffff", ha: "center", bold: true }); } });
+  const x0 = 850;
+  text(x0, 40, "40 examples with their labels", { fs: 17, bold: true });
+  if (!started) {
+    para(x0, 84, ["20 spam and 20 genuine.", "The numbers 1 to 5 are the", "messages of the first view."], 27, { fs: 14, color: INK_2 });
+    return;
+  }
+  text(x0, 82, `Training step ${k}`, { fs: 14, color: INK_2 });
+  text(x0, 146, wrong, { fs: 44, bold: true, color: BAD });
+  text(x0 + (wrong > 9 ? 80 : 46), 156, wrong === 1 ? "error, circled in red" : "errors, circled in red", { fs: 14, color: INK_2 });
+  // errors against training steps, up to now
+  const cx0 = x0 + 34, cx1 = 1236, cy0 = 220, cy1 = 400, n = E.curve.length - 1;
+  const cx = s => cx0 + Math.log10(1 + s) / Math.log10(1 + n) * (cx1 - cx0), cy = e => cy1 - e / 20 * (cy1 - cy0);
+  for (const e of [0, 10, 20]) { line(cx0, cy(e), cx1, cy(e), { color: GRID }); text(cx0 - 10, cy(e), e, { fs: 11, color: INK_2, ha: "right" }); }
+  for (const s of [0, 1, 5, 20, 100, 300]) text(cx(s), cy1 + 18, s, { fs: 11, color: INK_2, ha: "center" });
+  text(cx1, cy1 + 42, "training step", { fs: 12, color: INK_2, ha: "right" });
+  text(x0, cy0 - 20, "errors", { fs: 12, color: INK_2 });
+  const pts = []; for (let s = 0; s <= Math.floor(k + EPS); s++) pts.push([cx(s), cy(E.curve[s])]);
+  if (pts.length > 1) poly(pts, { open: true, stroke: BAD, lw: 2 });
+  const lp = pts[pts.length - 1]; circle(lp[0], lp[1], 5, { fill: BAD });
+  // the three numbers
+  text(x0, 482, "The model is three numbers", { fs: 14, bold: true });
+  const f = (v, d) => (v < 0 ? "−" : "") + Math.abs(v).toFixed(d);
+  const wn = whole;
+  text(x0, 516, `${f(wn[1], 2)} × digits`, { fs: 14, mono: true });
+  text(x0, 544, `${wn[2] < 0 ? "−" : "+"} ${Math.abs(wn[2]).toFixed(3)} × characters`, { fs: 14, mono: true });
+  text(x0, 572, `${wn[0] < 0 ? "−" : "+"} ${Math.abs(wn[0]).toFixed(2)}`, { fs: 14, mono: true });
+  text(x0, 606, "Above zero, the model says spam.", { fs: 13, color: INK_2 });
+}
+
+// ---- view 3: messages it has never seen ----
+function drawNew(t) {
+  const F = DATA.fresh, M = F.messages, k = Math.min(Math.floor(t + EPS), M.length + 1), p = ease(t - k), x0 = 850;
+  const last = k > M.length ? 1 : k === M.length ? p : 0;
+  sides(F.w.map((v, i) => mix(v, F.w2[i], last))); axes();
+  DATA.examples.points.forEach(q => mark(X(q.x), Y(q.y), q.s, 6, { alpha: 0.28 }));
+  const n = Math.min(k, M.length);
+  for (let i = 0; i < n && k <= M.length; i++) {
+    const m = M[i], x = X(m.x), y = Y(m.y);
+    if (m.s !== m.g) circle(x, y, 17, { stroke: BAD, lw: 1.8 });
+    mark(x, y, m.s, 9);
+  }
+  if (k < M.length && p > 0) { const m = M[k]; circle(X(m.x), mix(PY0, Y(m.y), p), 9, { fill: INK, alpha: 0.7 }); }
+  if (k > M.length) {
+    text(x0, 40, `All ${F.total.toLocaleString("en")} messages kept aside`, { fs: 17, bold: true });
+    para(x0, 74, [`A new line, trained on ${F.train.toLocaleString("en")} others.`], 26, { fs: 13.5, color: INK_2 });
+    F.table.forEach((r, i) => {
+      const y = 128 + i * 148;
+      text(x0, y, r[0], { fs: 16, bold: true });
+      text(x0, y + 44, r[1], { fs: 30, bold: true, color: i === 2 ? OK : INK });
+      text(x0 + 132, y + 48, "right", { fs: 14, color: INK_2 });
+      text(x0, y + 84, `spam blocked: ${r[2]} of ${F.spam}`, { fs: 13, color: INK_2 });
+      text(x0, y + 108, `genuine blocked: ${r[3]} of ${F.genuine.toLocaleString("en")}`, { fs: 13, color: INK_2 });
+      if (i < 2) line(x0, y + 130, 1236, y + 130, { color: GRID });
+    });
+    return;
+  }
+  text(x0, 40, "New messages", { fs: 17, bold: true });
+  if (!k) { para(x0, 84, ["The faint points are the 40", "training examples. The line", "does not move any more."], 27, { fs: 14, color: INK_2 }); }
+  else {
+    const m = M[k - 1], right = m.s === m.g, lines = wrap(m.text, 34, 7), h = 34 + lines.length * 25;
+    rect(x0, 66, 390, h, { stroke: AXIS, rx: 8 });
+    para(x0 + 16, 92, lines, 25, { fs: 13.5 });
+    const y = 66 + h + 34;
+    text(x0, y, "The model says", { fs: 15 });
+    mark(x0 + 168, y, m.g, 8); text(x0 + 188, y, NAME(m.g), { fs: 15, bold: true });
+    text(x0, y + 34, "It is", { fs: 15 });
+    mark(x0 + 168, y + 34, m.s, 8); text(x0 + 188, y + 34, NAME(m.s), { fs: 15, bold: true });
+    text(x0 + 300, y + 18, right ? "✓ right" : "✗ wrong", { fs: 15, bold: true, color: right ? OK : BAD });
+  }
+  // the score so far
+  text(x0, 520, "So far", { fs: 14, bold: true });
+  M.forEach((m, i) => {
+    const x = x0 + 14 + (i % 6) * 44, y = 554 + Math.floor(i / 6) * 44, seen = i < n, right = m.s === m.g;
+    rect(x - 16, y - 16, 34, 34, { stroke: seen ? (right ? OK : BAD) : GRID, fill: seen ? (right ? "#e6f4ea" : "#fdecea") : "none", rx: 6, lw: 1.2 });
+    if (seen) text(x + 1, y + 1, right ? "✓" : "✗", { fs: 14, bold: true, color: right ? OK : BAD, ha: "center" });
+  });
+  const good = M.slice(0, n).filter(m => m.s === m.g).length;
+  if (n) text(x0 + 290, 577, `${good} of ${n}`, { fs: 18, bold: true });
+}
+
+const SPEEDS = [0.1, 0.2, 0.3, 0.5, 0.75, 1, 1.5, 2];
+const VIEWS = [
+  { id: "rules", label: "1 Rules", tmax: DATA.rules.states.length - 1, snap: 0.01, unit: "steps", speeds: SPEEDS, speed: 3, video: "", draw: drawRules },
+  { id: "examples", label: "2 Examples", tmax: DATA.examples.lines.length, snap: 0.01, unit: "steps", speeds: SPEEDS, speed: 3, video: "", draw: drawExamples },
+  { id: "new", label: "3 New messages", tmax: DATA.fresh.messages.length + 1, snap: 0.01, unit: "steps", speeds: SPEEDS, speed: 3, video: "", draw: drawNew },
+];
+
+// ---- steps ----
+const stepsOf = v => DATA.views[v.id].steps;
+function stepIndex(steps, t) {
+  let k = 0;
+  for (let i = 0; i < steps.length; i++) if (steps[i].t <= t + EPS) k = i;
+  return k;
+}
+const stepText = s => s.rows ? s.rows.filter(r => r[3]).map(r => `${r[0]}: ${r[2]}`).join(" ") : s.text;
+
+// ---- page state ----
+const $ = id => document.getElementById(id);
+const svg = $("svg");
+let view = VIEWS[0];
+const tOf = Object.fromEntries(VIEWS.map(v => [v.id, 0]));
+const speedOf = Object.fromEntries(VIEWS.map(v => [v.id, v.speed]));
+let playing = false, holding = false, shownStep = null;
+for (const v of VIEWS) {
+  try {
+    const saved = localStorage.getItem(`${DATA.key}-speed-${v.id}`), k = Number(saved);
+    if (saved !== null && saved !== "" && Number.isInteger(k) && k >= 0 && k < v.speeds.length) speedOf[v.id] = k;
+  } catch (e) {}
+}
+
+function setT(t) { tOf[view.id] = Math.min(Math.max(Math.round(t * 1e4) / 1e4, 0), view.tmax); render(); }
+function stop() { playing = false; updatePlay(); }
+
+function render() {
+  const t = tOf[view.id];
+  out = [];
+  view.draw(t);
+  svg.innerHTML = out.join("");
+  $("scrub").value = String(Math.round(t / view.snap));
+  const steps = stepsOf(view), k = stepIndex(steps, t);
+  const key = view.id + ":" + k;
+  if (key !== shownStep) { shownStep = key; showStep(steps, k); }
+}
+
+function showStep(steps, k) {
+  const s = steps[k];
+  $("stepNo").textContent = `Step ${k + 1} of ${steps.length}`;
+  $("stepTime").textContent = s.label;
+  const cap = $("caption");
+  if (s.rows) {
+    cap.innerHTML = s.rows.map(([name, lt, txt, on]) =>
+      `<div class="row${on ? " on" : ""}"><b>${esc(name)}</b><span class="lt">${esc(lt)}</span><span>${esc(txt)}</span></div>`).join("");
+  } else {
+    cap.textContent = s.text;
+  }
+  svg.setAttribute("aria-label", `${view.label}, ${s.label}. ${stepText(s)}`);
+  document.querySelectorAll("#ticks i").forEach((el, i) => el.classList.toggle("on", i === k));
+  const rows = document.querySelectorAll("#log .logrow");
+  rows.forEach((el, i) => el.classList.toggle("is-current", i === k));
+  const row = rows[k], list = $("log");
+  if (row) {
+    const top = row.parentElement.offsetTop, h = row.parentElement.offsetHeight;
+    if (top < list.scrollTop || top + h > list.scrollTop + list.clientHeight)
+      list.scrollTop = Math.max(0, top - list.clientHeight / 2 + h / 2);
+  }
+}
+
+function buildViewChrome() {
+  const steps = stepsOf(view);
+  $("scrub").max = String(Math.round(view.tmax / view.snap));
+  $("ticks").innerHTML = steps.map(s => `<i style="left:${(s.t / view.tmax * 100).toFixed(3)}%"></i>`).join("");
+  $("log").innerHTML = steps.map(s => {
+    const body = s.rows ? s.rows.filter(r => r[3]).map(r => `<b>${esc(r[0])}</b> ${esc(r[2])}`).join("<br>") : esc(s.text);
+    return `<li><button class="logrow" type="button" data-t="${s.t}"><span class="lt">${esc(s.label)}</span>`
+      + `<span class="lx">${body}</span></button></li>`;
+  }).join("");
+  $("log").scrollTop = 0;
+  document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.id === view.id)));
+  $("speed").max = String(view.speeds.length - 1);
+  $("speedHint").textContent = view.video;
+  updateSpeed();
+  shownStep = null;
+}
+
+function setView(id) {
+  const v = VIEWS.find(x => x.id === id);
+  if (!v || v === view && $("log").childElementCount) return;
+  view = v;
+  holding = false; stop();
+  buildViewChrome();
+  render();
+  if (VIEWS.length > 1) try { history.replaceState(null, "", "#" + id); } catch (e) {}
+}
+
+function step(dir) {
+  stop();
+  const steps = stepsOf(view), t = tOf[view.id];
+  if (dir > 0) { const nx = steps.find(s => s.t > t + EPS); setT(nx ? nx.t : view.tmax); }
+  else { let pv = null; for (const s of steps) if (s.t < t - EPS) pv = s; setT(pv ? pv.t : 0); }
+}
+
+function updatePlay() {
+  $("play").setAttribute("aria-pressed", String(playing));
+  $("playLabel").textContent = playing ? "Pause" : "Play";
+  $("playIcon").innerHTML = playing
+    ? '<rect x="3.5" y="3" width="3" height="10" fill="currentColor"/><rect x="9.5" y="3" width="3" height="10" fill="currentColor"/>'
+    : '<path d="M4 2.5v11L13.5 8z" fill="currentColor"/>';
+}
+function setHolding(on) {
+  holding = on && tOf[view.id] < view.tmax;
+  $("hold").classList.toggle("is-held", holding);
+}
+function updateSpeed() {
+  const k = speedOf[view.id];
+  $("speed").value = String(k);
+  $("speedOut").textContent = `${view.speeds[k]} ${view.unit}/s`;
+}
+
+let last = performance.now();
+document.addEventListener("visibilitychange", () => { last = performance.now(); });
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 1);
+  last = now;
+  if (playing || holding) {
+    const t = tOf[view.id] + view.speeds[speedOf[view.id]] * dt;
+    if (t >= view.tmax) { tOf[view.id] = view.tmax; playing = false; setHolding(false); updatePlay(); render(); }
+    else { tOf[view.id] = t; render(); }
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---- full screen: works also where the browser refuses it (the page then fills its window) ----
+function full() {
+  const root = document.documentElement, on = !root.classList.contains("show");
+  root.classList.toggle("show", on);
+  try {
+    const p = on ? root.requestFullscreen && root.requestFullscreen() : document.fullscreenElement && document.exitFullscreen();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) document.documentElement.classList.remove("show"); });
+
+// ---- wiring ----
+$("full").addEventListener("click", full);
+$("tabs").hidden = VIEWS.length < 2;
+$("tabs").innerHTML = VIEWS.map((v, i) =>
+  `<button class="tab" role="tab" type="button" data-id="${v.id}" aria-selected="false" title="Key ${i + 1}">${esc(v.label)}</button>`).join("");
+$("tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if (b) setView(b.dataset.id); });
+$("reset").addEventListener("click", () => { stop(); setT(0); });
+$("back").addEventListener("click", () => step(-1));
+$("fwd").addEventListener("click", () => step(1));
+$("play").addEventListener("click", () => {
+  if (!playing && tOf[view.id] >= view.tmax - EPS) tOf[view.id] = 0;
+  playing = !playing; updatePlay(); render();
+});
+const hold = $("hold");
+hold.addEventListener("pointerdown", e => { e.preventDefault(); try { hold.setPointerCapture(e.pointerId); } catch (_) {} setHolding(true); });
+for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) hold.addEventListener(ev, () => setHolding(false));
+hold.addEventListener("contextmenu", e => e.preventDefault());
+hold.addEventListener("click", e => e.preventDefault());
+$("speed").addEventListener("input", e => {
+  speedOf[view.id] = Number(e.target.value); updateSpeed();
+  try { localStorage.setItem(`${DATA.key}-speed-${view.id}`, String(speedOf[view.id])); } catch (err) {}
+});
+$("scrub").addEventListener("input", e => { stop(); setT(Number(e.target.value) * view.snap); });
+$("log").addEventListener("click", e => { const b = e.target.closest(".logrow"); if (b) { stop(); setT(Number(b.dataset.t)); } });
+svg.addEventListener("click", e => {
+  if (!e.target.classList.contains("seek")) return;
+  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  stop(); setT(view.seek(p.x));
+});
+window.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const onSpeed = document.activeElement === $("speed");
+  if (e.code === "Space" || e.key === " ") { e.preventDefault(); if (!e.repeat) setHolding(true); }
+  else if ((e.key === "ArrowRight" && !onSpeed) || e.key === "PageDown") { e.preventDefault(); step(1); }  // PageDown/Up: clickers
+  else if ((e.key === "ArrowLeft" && !onSpeed) || e.key === "PageUp") { e.preventDefault(); step(-1); }
+  else if (e.key === "p" || e.key === "P") { $("play").click(); }
+  else if (e.key === "Home") { e.preventDefault(); stop(); setT(0); }
+  else if (e.key === "End") { e.preventDefault(); stop(); setT(view.tmax); }
+  else if (e.key === "f" || e.key === "F") { full(); }
+  else if (e.key === "Escape") { document.documentElement.classList.remove("show"); }
+  else if (/^[1-9]$/.test(e.key) && Number(e.key) <= VIEWS.length) { setView(VIEWS[Number(e.key) - 1].id); }
+});
+window.addEventListener("keyup", e => { if (e.code === "Space" || e.key === " ") { e.preventDefault(); setHolding(false); } });
+window.addEventListener("blur", () => setHolding(false));
+
+updatePlay();
+{
+  const fromHash = (location.hash || "").slice(1);
+  view = VIEWS.find(v => v.id === fromHash) || VIEWS[0];
+  buildViewChrome();
+  render();
+}
+requestAnimationFrame(frame);
+</script>
+
+</body>
+</html>
